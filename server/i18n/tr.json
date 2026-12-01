@@ -212,6 +212,10 @@
     "translation": "Kanal arşivlenmiş ya da silinmiş."
   },
   {
+    "id": "api.channel.delete_channel.files_channel.app_error",
+    "translation": "Takımın dosya kanalı kalıcı olarak silinemez"
+  },
+  {
     "id": "api.channel.delete_channel.type.invalid",
     "translation": "Doğrudan ya da grup ileti kanalları silinemez"
   },

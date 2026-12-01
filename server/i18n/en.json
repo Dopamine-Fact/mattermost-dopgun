@@ -620,6 +620,11 @@
     "description": "API error when an action targets a channel that has already been archived or deleted."
   },
   {
+    "id": "api.channel.delete_channel.files_channel.app_error",
+    "translation": "Unable to permanently delete the team's files channel",
+    "description": "API error when an admin tries to permanently delete the private channel that stores a team's Files page folders."
+  },
+  {
     "id": "api.channel.delete_channel.type.invalid",
     "translation": "Unable to delete direct or group message channels",
     "description": "API error when a client tries to archive a direct message or group message channel, which is not allowed."

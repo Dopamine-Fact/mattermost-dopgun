@@ -748,10 +748,10 @@ export function joinChannel(userId: string, teamId: string, channelId: string, c
     };
 }
 
-export function deleteChannel(channelId: string): ActionFuncAsync {
+export function deleteChannel(channelId: string, permanent = false): ActionFuncAsync {
     return async (dispatch, getState) => {
         try {
-            await Client4.deleteChannel(channelId);
+            await Client4.deleteChannel(channelId, permanent);
         } catch (error) {
             forceLogoutIfNecessary(error, dispatch, getState);
             dispatch(logError(error));

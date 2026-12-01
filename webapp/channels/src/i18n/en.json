@@ -3039,6 +3039,10 @@
     "defaultMessage": "Public",
     "description": "Filter option label in admin console channel lists; matches public channels."
   },
+  "admin.channel_settings.channel_deleted": {
+    "defaultMessage": "{name} was permanently deleted.",
+    "description": "Success banner on the System Console channels list after a channel was permanently deleted; {name} is the channel's display name."
+  },
   "admin.channel_settings.channel_detail.access_control_policy_actions": {
     "defaultMessage": "Actions",
     "description": "Screen-reader-only header for the actions column of the membership policy table on the admin channel configuration page."
@@ -3074,6 +3078,30 @@
   "admin.channel_settings.channel_detail.channelOrganizationsMessage": {
     "defaultMessage": "Shared with trusted organizations",
     "description": "Text next to the shared-channel icon in the Channel Profile panel, indicating the channel is shared with trusted external organizations."
+  },
+  "admin.channel_settings.channel_detail.delete_confirm.checkbox": {
+    "defaultMessage": "I understand that {name} and everything in it will be permanently deleted.",
+    "description": "Checkbox the admin must tick before the permanent channel delete button enables; {name} is the channel's display name."
+  },
+  "admin.channel_settings.channel_detail.delete_confirm.message": {
+    "defaultMessage": "This permanently deletes the channel together with all of its messages, files, tasks and canvas. This cannot be undone. To keep the content, archive the channel instead.",
+    "description": "Body of the confirmation dialog for permanently deleting a channel from the System Console."
+  },
+  "admin.channel_settings.channel_detail.delete_confirm.title": {
+    "defaultMessage": "Permanently delete {name}?",
+    "description": "Title of the confirmation dialog for permanently deleting a channel; {name} is the channel's display name."
+  },
+  "admin.channel_settings.channel_detail.delete_disabled.config": {
+    "defaultMessage": "Permanent channel deletion is turned off. Turn on <link>Enable permanent channel deletion</link> in Site Configuration > Users and Teams to use it.",
+    "description": "Shown under the channel profile when the Delete Channel button is disabled because the server setting is off; <link> wraps a link to the setting."
+  },
+  "admin.channel_settings.channel_detail.delete_disabled.direct": {
+    "defaultMessage": "Direct and group messages cannot be deleted here.",
+    "description": "Shown under the channel profile when the Delete Channel button is disabled because the channel is a direct or group message."
+  },
+  "admin.channel_settings.channel_detail.delete_disabled.files_channel": {
+    "defaultMessage": "This channel stores the team's Files page folders, so it cannot be deleted.",
+    "description": "Shown under the channel profile when the Delete Channel button is disabled because the channel holds the team's Files page folders."
   },
   "admin.channel_settings.channel_detail.go_to_policy.aria_label": {
     "defaultMessage": "Go to the policy",
@@ -3162,6 +3190,10 @@
   "admin.channel_settings.channel_details.default_channel_not_supported": {
     "defaultMessage": "The default channel cannot have a membership policy.",
     "description": "Description under the attribute-based access toggle explaining why it is disabled for the team's default channel (e.g. Town Square)."
+  },
+  "admin.channel_settings.channel_details.deleteChannel": {
+    "defaultMessage": "Delete Channel",
+    "description": "Button on the System Console channel page (and its confirmation dialog) that permanently deletes the channel."
   },
   "admin.channel_settings.channel_details.isDefaultDescr": {
     "defaultMessage": "This default channel cannot be converted into a private channel.",
@@ -17390,6 +17422,14 @@
   "admin.team.emailInvitationsTitle": {
     "defaultMessage": "Enable Email Invitations: ",
     "description": "Admin console label for a true/false setting allowing users to invite others by email; ends with a colon and trailing space before the radio buttons."
+  },
+  "admin.team.enableAPIChannelDeletionDescription": {
+    "defaultMessage": "When true, system admins can permanently delete channels from User Management > Channels, and the API accepts permanent channel deletion. A deleted channel, its messages, files and tasks cannot be recovered.",
+    "description": "Help text for the System Console setting that allows permanent channel deletion."
+  },
+  "admin.team.enableAPIChannelDeletionTitle": {
+    "defaultMessage": "Enable permanent channel deletion:",
+    "description": "Label of the System Console setting that allows permanent channel deletion."
   },
   "admin.team.enableChannelCategorySortingDescription": {
     "defaultMessage": "When true, channel admins can choose a default sidebar category when creating or editing a channel. New channel members will automatically have a category created that contains the channel for them when joining the channel.",

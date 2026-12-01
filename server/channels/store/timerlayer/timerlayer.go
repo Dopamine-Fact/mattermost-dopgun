@@ -1530,6 +1530,22 @@ func (s *TimerLayerCanvasStore) GetState(channelID string, afterSeq int64) (*mod
 	return result, err
 }
 
+func (s *TimerLayerCanvasStore) PermanentDeleteByChannel(channelID string) error {
+	start := time.Now()
+
+	err := s.CanvasStore.PermanentDeleteByChannel(channelID)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("CanvasStore.PermanentDeleteByChannel", success, elapsed)
+	}
+	return err
+}
+
 func (s *TimerLayerCanvasStore) Save(canvas *model.Canvas) (*model.Canvas, error) {
 	start := time.Now()
 
@@ -14085,6 +14101,22 @@ func (s *TimerLayerTaskStore) GetStagesForTeam(teamId string) ([]*model.TaskStag
 			success = "true"
 		}
 		s.Root.Metrics.ObserveStoreMethodDuration("TaskStore.GetStagesForTeam", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerTaskStore) PermanentDeleteSection(id string) ([]string, error) {
+	start := time.Now()
+
+	result, err := s.TaskStore.PermanentDeleteSection(id)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("TaskStore.PermanentDeleteSection", success, elapsed)
 	}
 	return result, err
 }

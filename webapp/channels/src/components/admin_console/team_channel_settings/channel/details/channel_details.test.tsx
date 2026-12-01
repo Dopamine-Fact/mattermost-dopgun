@@ -7,13 +7,14 @@ import type {Channel} from '@mattermost/types/channels';
 import type {Group} from '@mattermost/types/groups';
 import type {Scheme} from '@mattermost/types/schemes';
 
-import {renderWithContext, waitFor} from 'tests/react_testing_utils';
+import {renderWithContext, screen, userEvent, waitFor} from 'tests/react_testing_utils';
 import {TestHelper} from 'utils/test_helper';
 
 import ChannelDetails from './channel_details';
 
+const mockPush = jest.fn();
 jest.mock('utils/browser_history', () => ({
-    getHistory: jest.fn(() => ({push: jest.fn(), listen: jest.fn()})),
+    getHistory: jest.fn(() => ({push: mockPush, listen: jest.fn()})),
 }));
 
 jest.mock('./channel_members', () => () => <div>{'ChannelMembers'}</div>);
@@ -165,5 +166,85 @@ describe('admin_console/team_channel_settings/channel/ChannelDetails', () => {
         const calls = mockChannelLevelAccessRules.mock.calls;
         const lastCall = calls[calls.length - 1][0];
         expect(lastCall.userAttributes.map((attr: {name: string}) => attr.name)).not.toContain('network_name');
+    });
+
+    describe('Delete Channel', () => {
+        const renderDetails = (props: Partial<React.ComponentProps<typeof ChannelDetails>> = {}) => renderWithContext(
+            <ChannelDetails
+                teamScheme={teamScheme}
+                groups={groups}
+                team={team}
+                totalGroups={groups.length}
+                actions={actions}
+                channel={testChannel}
+                channelID={testChannel.id}
+                allGroups={allGroups}
+                channelPermissions={[]}
+                guestAccountsEnabled={true}
+                channelModerationEnabled={true}
+                channelGroupsEnabled={false}
+                abacSupported={false}
+                isDisabled={false}
+                permanentDeletionEnabled={true}
+                {...props}
+            />,
+        );
+
+        beforeEach(() => {
+            mockPush.mockClear();
+        });
+
+        test('asks for confirmation, then permanently deletes and returns to the list', async () => {
+            const deleteChannel = jest.fn().mockResolvedValue({data: true});
+            renderDetails({actions: {...actions, deleteChannel}});
+
+            await userEvent.click(screen.getByTestId('deleteChannelButton'));
+            expect(screen.getByText(/cannot be undone/)).toBeInTheDocument();
+            expect(document.getElementById('confirmModalButton')).toBeDisabled();
+
+            await userEvent.click(screen.getByRole('checkbox'));
+            expect(document.getElementById('confirmModalButton')).toBeEnabled();
+            await userEvent.click(document.getElementById('confirmModalButton')!);
+
+            await waitFor(() => expect(deleteChannel).toHaveBeenCalledWith(testChannel.id, true));
+            await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/admin_console/user_management/channels', {deletedChannel: testChannel.display_name}));
+        });
+
+        test('does not delete when the confirmation is cancelled', async () => {
+            const deleteChannel = jest.fn();
+            renderDetails({actions: {...actions, deleteChannel}});
+
+            await userEvent.click(screen.getByTestId('deleteChannelButton'));
+            await userEvent.click(document.getElementById('cancelModalButton')!);
+
+            expect(deleteChannel).not.toHaveBeenCalled();
+        });
+
+        test('shows the server error and stays on the page when deletion fails', async () => {
+            const deleteChannel = jest.fn().mockResolvedValue({error: {message: 'Permanent channel deletion feature is not enabled.'}});
+            renderDetails({actions: {...actions, deleteChannel}});
+
+            await userEvent.click(screen.getByTestId('deleteChannelButton'));
+            await userEvent.click(screen.getByRole('checkbox'));
+            await userEvent.click(document.getElementById('confirmModalButton')!);
+
+            expect(await screen.findByText('Permanent channel deletion feature is not enabled.')).toBeInTheDocument();
+            expect(mockPush).not.toHaveBeenCalled();
+        });
+
+        test('is disabled with a link to the setting when permanent deletion is off', () => {
+            renderDetails({permanentDeletionEnabled: false});
+
+            expect(screen.getByTestId('deleteChannelButton')).toBeDisabled();
+            expect(screen.getByTestId('deleteChannelDisabledReason')).toHaveTextContent('Permanent channel deletion is turned off');
+            expect(screen.getByRole('link', {name: 'Enable permanent channel deletion'})).toHaveAttribute('href', '/admin_console/site_config/users_and_teams');
+        });
+
+        test("is disabled for the team's files channel", () => {
+            renderDetails({team: {...team, files_channel_id: testChannel.id}});
+
+            expect(screen.getByTestId('deleteChannelButton')).toBeDisabled();
+            expect(screen.getByTestId('deleteChannelDisabledReason')).toHaveTextContent("stores the team's Files page folders");
+        });
     });
 });

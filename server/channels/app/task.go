@@ -715,6 +715,41 @@ func (a *App) DeleteTaskSection(rctx request.CTX, section *model.TaskSection, co
 	return nil
 }
 
+// permanentDeleteChannelTasks removes the channel's task section with its tasks, stages and video versions, for a
+// channel that is being permanently deleted.
+func (a *App) permanentDeleteChannelTasks(rctx request.CTX, channelID string) *model.AppError {
+	section, err := a.Srv().Store().Task().GetSectionByChannel(channelID)
+	var nfErr *store.ErrNotFound
+	if errors.As(err, &nfErr) {
+		return nil
+	} else if err != nil {
+		return taskStoreError("permanentDeleteChannelTasks", channelID, err)
+	}
+	videos, err := a.Srv().Store().Task().GetSectionVideos(section.Id)
+	if err != nil {
+		return taskStoreError("permanentDeleteChannelTasks", section.Id, err)
+	}
+	fileIDs := []string{}
+	if section.VideoFileId != "" {
+		fileIDs = append(fileIDs, section.VideoFileId)
+	}
+	for _, video := range videos {
+		if video.FileId != section.VideoFileId {
+			fileIDs = append(fileIDs, video.FileId)
+		}
+	}
+	taskIDs, err := a.Srv().Store().Task().PermanentDeleteSection(section.Id)
+	if err != nil {
+		return taskStoreError("permanentDeleteChannelTasks", section.Id, err)
+	}
+	a.removeTaskFiles(rctx, fileIDs)
+	for _, id := range taskIDs {
+		a.publishTaskEvent(rctx, model.WebsocketTaskDeleted, section.TeamId, "task_id", id, "")
+	}
+	a.publishTaskEvent(rctx, model.WebsocketTaskSectionDeleted, section.TeamId, "section_id", section.Id, "")
+	return nil
+}
+
 // SetTaskSectionVideo adds a new version of the section's video and makes it the latest; earlier versions stay.
 func (a *App) SetTaskSectionVideo(rctx request.CTX, section *model.TaskSection, userID, name string, data []byte, connectionID string) (*model.TaskSection, *model.AppError) {
 	if appErr := a.RequireRevisionsEnabled(section.TeamId); appErr != nil {

@@ -30,6 +30,7 @@ import {createJob} from 'mattermost-redux/actions/jobs';
 import {getScheme as loadScheme} from 'mattermost-redux/actions/schemes';
 import {getTeam as fetchTeam} from 'mattermost-redux/actions/teams';
 import {getProfilesByIds} from 'mattermost-redux/actions/users';
+import {getConfig as getAdminConfig} from 'mattermost-redux/selectors/entities/admin';
 import {getChannel, getChannelModerations} from 'mattermost-redux/selectors/entities/channels';
 import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general';
 import {getAllGroups, getGroupsAssociatedToChannel} from 'mattermost-redux/selectors/entities/groups';
@@ -92,6 +93,7 @@ function mapStateToProps(state: GlobalState, ownProps: OwnProps) {
         channelModerationEnabled,
         channelGroupsEnabled,
         abacSupported,
+        permanentDeletionEnabled: Boolean(getAdminConfig(state).ServiceSettings?.EnableAPIChannelDeletion),
     };
 }
 

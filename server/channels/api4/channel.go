@@ -1981,6 +1981,11 @@ func deleteChannel(c *Context, w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if c.Params.Permanent && c.App.IsTeamFilesChannel(channel) {
+		c.Err = model.NewAppError("deleteChannel", "api.channel.delete_channel.files_channel.app_error", nil, "channelId="+channel.Id, http.StatusBadRequest)
+		return
+	}
+
 	if c.Params.Permanent {
 		if *c.App.Config().ServiceSettings.EnableAPIChannelDeletion {
 			err = c.App.PermanentDeleteChannel(c.AppContext, channel)

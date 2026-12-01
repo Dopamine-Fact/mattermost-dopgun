@@ -368,6 +368,36 @@ func (_m *TaskStore) GetSectionsForTeam(teamId string) ([]*model.TaskSection, er
 	return r0, r1
 }
 
+// PermanentDeleteSection provides a mock function with given fields: id
+func (_m *TaskStore) PermanentDeleteSection(id string) ([]string, error) {
+	ret := _m.Called(id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PermanentDeleteSection")
+	}
+
+	var r0 []string
+	var r1 error
+	if rf, ok := ret.Get(0).(func(string) ([]string, error)); ok {
+		return rf(id)
+	}
+	if rf, ok := ret.Get(0).(func(string) []string); ok {
+		r0 = rf(id)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(string) error); ok {
+		r1 = rf(id)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // Save provides a mock function with given fields: task
 func (_m *TaskStore) Save(task *model.Task) (*model.Task, error) {
 	ret := _m.Called(task)

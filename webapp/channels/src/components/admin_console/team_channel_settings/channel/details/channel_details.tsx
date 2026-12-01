@@ -58,6 +58,7 @@ export interface ChannelDetailsProps {
     channelGroupsEnabled: boolean;
     abacSupported: boolean;
     isDisabled?: boolean;
+    permanentDeletionEnabled?: boolean;
     actions: ChannelDetailsActions;
 }
 
@@ -88,6 +89,8 @@ interface ChannelDetailsState {
     teamScheme?: Scheme;
     isLocalArchived: boolean;
     showArchiveConfirmModal: boolean;
+    showDeleteConfirmModal: boolean;
+    deleteConfirmed: boolean;
     policyToggled: boolean;
     accessControlPolicy?: AccessControlPolicy;
     accessControlPolicies: AccessControlPolicy[];
@@ -128,7 +131,7 @@ export type ChannelDetailsActions = {
     addChannelMember: (channelId: string, userId: string, postRootId?: string) => Promise<ActionResult>;
     removeChannelMember: (channelId: string, userId: string) => Promise<ActionResult>;
     updateChannelMemberSchemeRoles: (channelId: string, userId: string, isSchemeUser: boolean, isSchemeAdmin: boolean) => Promise<ActionResult>;
-    deleteChannel: (channelId: string) => Promise<ActionResult>;
+    deleteChannel: (channelId: string, permanent?: boolean) => Promise<ActionResult>;
     unarchiveChannel: (channelId: string) => Promise<ActionResult>;
     getAccessControlPolicy: (channelId: string) => Promise<ActionResult>;
     searchPolicies: (term: string, type: string, after: string, limit: number) => Promise<ActionResult>;
@@ -172,6 +175,8 @@ export default class ChannelDetails extends React.PureComponent<ChannelDetailsPr
             teamScheme: props.teamScheme,
             isLocalArchived: props.channel?.delete_at !== 0,
             showArchiveConfirmModal: false,
+            showDeleteConfirmModal: false,
+            deleteConfirmed: false,
             policyToggled: false,
             accessControlPolicy: undefined,
             accessControlPolicies: [],
@@ -1036,6 +1041,67 @@ export default class ChannelDetails extends React.PureComponent<ChannelDetailsPr
         this.setState(newState);
     };
 
+    private showDeleteConfirmModal = () => {
+        this.setState({showDeleteConfirmModal: true, deleteConfirmed: false});
+    };
+
+    private hideDeleteConfirmModal = () => {
+        this.setState({showDeleteConfirmModal: false});
+    };
+
+    private setDeleteConfirmed = (deleteConfirmed: boolean) => {
+        this.setState({deleteConfirmed});
+    };
+
+    private handlePermanentDelete = async () => {
+        const {channel, actions} = this.props;
+        if (!channel || !this.state.deleteConfirmed || this.getDeleteDisabledReason()) {
+            return;
+        }
+        this.setState({showDeleteConfirmModal: false, saving: true});
+        const result = await actions.deleteChannel(channel.id, true);
+        if (result.error) {
+            this.setState({serverError: <FormError error={result.error.message}/>, saving: false});
+            return;
+        }
+        actions.setNavigationBlocked(false);
+        getHistory().push('/admin_console/user_management/channels', {deletedChannel: channel.display_name});
+    };
+
+    private getDeleteDisabledReason = (): React.ReactNode => {
+        const {channel, team, permanentDeletionEnabled} = this.props;
+        if (channel?.type === Constants.DM_CHANNEL || channel?.type === Constants.GM_CHANNEL) {
+            return (
+                <FormattedMessage
+                    id='admin.channel_settings.channel_detail.delete_disabled.direct'
+                    defaultMessage='Direct and group messages cannot be deleted here.'
+                />
+            );
+        }
+        if (channel && team?.files_channel_id === channel.id) {
+            return (
+                <FormattedMessage
+                    id='admin.channel_settings.channel_detail.delete_disabled.files_channel'
+                    defaultMessage="This channel stores the team's Files page folders, so it cannot be deleted."
+                />
+            );
+        }
+        if (!permanentDeletionEnabled) {
+            return (
+                <FormattedMessage
+                    id='admin.channel_settings.channel_detail.delete_disabled.config'
+                    defaultMessage='Permanent channel deletion is turned off. Turn on <link>Enable permanent channel deletion</link> in Site Configuration > Users and Teams to use it.'
+                    values={{
+                        link: (chunks: React.ReactNode) => (
+                            <BlockableLink to='/admin_console/site_config/users_and_teams'>{chunks}</BlockableLink>
+                        ),
+                    }}
+                />
+            );
+        }
+        return undefined;
+    };
+
     private onPolicySelected = (policy: AccessControlPolicy) => {
         const {accessControlPolicies} = this.state;
 
@@ -1440,8 +1506,49 @@ export default class ChannelDetails extends React.PureComponent<ChannelDetailsPr
                             team={team}
                             onToggleArchive={this.onToggleArchive}
                             isArchived={isLocalArchived}
-                            isDisabled={this.props.isDisabled}
+                            isDisabled={this.props.isDisabled || saving}
+                            onDelete={this.showDeleteConfirmModal}
+                            deleteDisabledReason={this.getDeleteDisabledReason()}
                         />
+                        {this.state.showDeleteConfirmModal && (
+                            <ConfirmModal
+                                id='deleteChannelConfirmModal'
+                                show={true}
+                                destructive={true}
+                                title={
+                                    <FormattedMessage
+                                        id='admin.channel_settings.channel_detail.delete_confirm.title'
+                                        defaultMessage='Permanently delete {name}?'
+                                        values={{name: channel.display_name}}
+                                    />
+                                }
+                                message={
+                                    <FormattedMessage
+                                        id='admin.channel_settings.channel_detail.delete_confirm.message'
+                                        defaultMessage='This permanently deletes the channel together with all of its messages, files, tasks and canvas. This cannot be undone. To keep the content, archive the channel instead.'
+                                    />
+                                }
+                                showCheckbox={true}
+                                checkboxClass='checkbox mb-0'
+                                checkboxText={
+                                    <FormattedMessage
+                                        id='admin.channel_settings.channel_detail.delete_confirm.checkbox'
+                                        defaultMessage='I understand that {name} and everything in it will be permanently deleted.'
+                                        values={{name: channel.display_name}}
+                                    />
+                                }
+                                onCheckboxChange={this.setDeleteConfirmed}
+                                confirmDisabled={!this.state.deleteConfirmed}
+                                confirmButtonText={
+                                    <FormattedMessage
+                                        id='admin.channel_settings.channel_details.deleteChannel'
+                                        defaultMessage='Delete Channel'
+                                    />
+                                }
+                                onConfirm={this.handlePermanentDelete}
+                                onCancel={this.hideDeleteConfirmModal}
+                            />
+                        )}
                         <ConfirmModal
                             show={showArchiveConfirmModal}
                             title={

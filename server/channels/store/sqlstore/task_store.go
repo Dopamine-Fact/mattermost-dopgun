@@ -226,6 +226,41 @@ func (s *SqlTaskStore) DeleteSection(id string) (err error) {
 	return transaction.Commit()
 }
 
+// PermanentDeleteSection removes the section with its tasks, their comments, video versions and stages, and
+// detaches subtasks in other sections from the deleted tasks. It returns the ids of the deleted tasks.
+func (s *SqlTaskStore) PermanentDeleteSection(id string) (taskIDs []string, err error) {
+	tx, err := s.GetMaster().Begin()
+	if err != nil {
+		return nil, errors.Wrap(err, "begin_transaction")
+	}
+	defer finalizeTransactionX(tx, &err)
+
+	if err = tx.SelectBuilder(&taskIDs, s.getQueryBuilder().Select("Id").From("Tasks").Where(sq.Eq{"SectionId": id})); err != nil {
+		return nil, errors.Wrapf(err, "failed to get Tasks for section_id=%s", id)
+	}
+	if len(taskIDs) > 0 {
+		if _, err = tx.ExecBuilder(s.getQueryBuilder().Delete("TaskComments").Where(sq.Eq{"TaskId": taskIDs})); err != nil {
+			return nil, errors.Wrapf(err, "failed to delete TaskComments for section_id=%s", id)
+		}
+		if _, err = tx.ExecBuilder(s.getQueryBuilder().Update("Tasks").Set("ParentId", "").Set("UpdateAt", model.GetMillis()).
+			Where(sq.And{sq.Eq{"ParentId": taskIDs}, sq.NotEq{"SectionId": id}})); err != nil {
+			return nil, errors.Wrapf(err, "failed to detach subtasks for section_id=%s", id)
+		}
+		if _, err = tx.ExecBuilder(s.getQueryBuilder().Delete("Tasks").Where(sq.Eq{"SectionId": id})); err != nil {
+			return nil, errors.Wrapf(err, "failed to delete Tasks for section_id=%s", id)
+		}
+	}
+	for _, table := range []string{"TaskSectionVideos", "TaskStages"} {
+		if _, err = tx.ExecBuilder(s.getQueryBuilder().Delete(table).Where(sq.Eq{"SectionId": id})); err != nil {
+			return nil, errors.Wrapf(err, "failed to delete %s for section_id=%s", table, id)
+		}
+	}
+	if _, err = tx.ExecBuilder(s.getQueryBuilder().Delete("TaskSections").Where(sq.Eq{"Id": id})); err != nil {
+		return nil, errors.Wrapf(err, "failed to delete TaskSection with id=%s", id)
+	}
+	return taskIDs, tx.Commit()
+}
+
 // SaveSectionVideo stores a new version of the section's video, numbered one past the section's latest in the same statement.
 func (s *SqlTaskStore) SaveSectionVideo(video *model.TaskSectionVideo) (*model.TaskSectionVideo, error) {
 	video.PreSave()

@@ -160,3 +160,18 @@ func (s *SqlCanvasStore) SaveSnapshot(channelID string, data []byte, uptoSeq int
 	}
 	return true, nil
 }
+
+// PermanentDeleteByChannel removes the channel's canvas and its update log.
+func (s *SqlCanvasStore) PermanentDeleteByChannel(channelID string) (err error) {
+	tx, err := s.GetMaster().Begin()
+	if err != nil {
+		return errors.Wrap(err, "failed to start transaction")
+	}
+	defer finalizeTransactionX(tx, &err)
+	for _, table := range []string{"CanvasUpdates", "Canvases"} {
+		if _, err = tx.ExecBuilder(s.getQueryBuilder().Delete(table).Where(sq.Eq{"ChannelId": channelID})); err != nil {
+			return errors.Wrapf(err, "failed to delete %s for channel_id=%s", table, channelID)
+		}
+	}
+	return tx.Commit()
+}
