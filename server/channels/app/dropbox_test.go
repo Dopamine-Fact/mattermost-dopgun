@@ -8,8 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -322,4 +324,108 @@ func TestDropboxDeleteBatchPolls(t *testing.T) {
 	})
 	app, ctx := testDropboxApp(t, model.DropboxConnection{RootPath: "/Team"})
 	require.Nil(t, app.DeleteDropboxItems(ctx, dropboxTestTeamID, []string{"a", "sub/b"}))
+}
+
+func setupDropboxOAuth(t *testing.T) (*TestHelper, request.CTX) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("requires PostgreSQL")
+	}
+	th := SetupConfig(t, func(config *model.Config) {
+		*config.DropboxSettings.Enable = true
+		*config.DropboxSettings.AppKey = "test-key"
+		*config.DropboxSettings.AppSecret = "test-secret"
+		*config.ServiceSettings.SiteURL = "https://mattermost.example"
+	}).InitBasic(t)
+	return th, th.Context.WithSession(&model.Session{Id: model.NewId(), UserId: th.BasicUser.Id})
+}
+
+func TestStartDropboxOAuthURL(t *testing.T) {
+	th, ctx := setupDropboxOAuth(t)
+	authorize, appErr := th.App.StartDropboxOAuth(ctx, th.BasicUser.Id, th.BasicTeam.Id)
+	require.Nil(t, appErr)
+	target, err := url.Parse(authorize)
+	require.NoError(t, err)
+	require.Equal(t, "https://www.dropbox.com/oauth2/authorize", target.Scheme+"://"+target.Host+target.Path)
+	query := target.Query()
+	require.Equal(t, "test-key", query.Get("client_id"))
+	require.Equal(t, "offline", query.Get("token_access_type"))
+	require.Equal(t, "https://mattermost.example/api/v4/dropbox/oauth/complete", query.Get("redirect_uri"))
+	require.Equal(t, "code", query.Get("response_type"))
+	require.ElementsMatch(t, []string{"files.metadata.read", "files.content.read", "files.content.write", "account_info.read"}, strings.Fields(query.Get("scope")))
+	require.Len(t, query.Get("state"), model.TokenSize)
+	require.NoError(t, th.Store.Token().Delete(query.Get("state")))
+}
+
+func startDropboxOAuthTestState(t *testing.T, th *TestHelper, ctx request.CTX) string {
+	t.Helper()
+	authorize, appErr := th.App.StartDropboxOAuth(ctx, th.BasicUser.Id, th.BasicTeam.Id)
+	require.Nil(t, appErr)
+	target, err := url.Parse(authorize)
+	require.NoError(t, err)
+	state := target.Query().Get("state")
+	t.Cleanup(func() { _ = th.Store.Token().Delete(state) })
+	return state
+}
+
+func TestCompleteDropboxOAuth(t *testing.T) {
+	th, ctx := setupDropboxOAuth(t)
+	serveTestDropbox(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/oauth2/token":
+			assert.Equal(t, "test-code", r.FormValue("code"))
+			assert.Equal(t, "authorization_code", r.FormValue("grant_type"))
+			assert.Equal(t, "https://mattermost.example/api/v4/dropbox/oauth/complete", r.FormValue("redirect_uri"))
+			io.WriteString(w, `{"access_token":"test-access","refresh_token":"test-refresh","expires_in":3600}`)
+		case "/2/users/get_current_account":
+			assert.Equal(t, "Bearer test-access", r.Header.Get("Authorization"))
+			io.WriteString(w, `{"account_id":"account","name":{"display_name":"Test Account"},"email":"dropbox@example.com","root_info":{".tag":"team","root_namespace_id":"root","home_namespace_id":"home"}}`)
+		default:
+			t.Errorf("unexpected endpoint %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	require.Nil(t, th.App.SaveDropboxConnection(&model.DropboxConnection{TeamId: th.BasicTeam.Id, RootPath: "/Keep"}))
+	t.Cleanup(func() { th.App.DeleteDropboxConnection(th.BasicTeam.Id) })
+	state := startDropboxOAuthTestState(t, th, ctx)
+	teamID, appErr := th.App.CompleteDropboxOAuth(ctx, th.BasicUser.Id, state, "test-code")
+	require.Nil(t, appErr)
+	require.Equal(t, th.BasicTeam.Id, teamID)
+	connection, appErr := th.App.GetDropboxConnection(teamID)
+	require.Nil(t, appErr)
+	require.Equal(t, "account", connection.AccountId)
+	require.Equal(t, "Test Account", connection.AccountName)
+	require.Equal(t, "dropbox@example.com", connection.AccountEmail)
+	require.Equal(t, "root", connection.RootNamespaceId)
+	require.Equal(t, "home", connection.HomeNamespaceId)
+	require.Equal(t, "/Keep", connection.RootPath)
+	require.Equal(t, "test-refresh", connection.RefreshToken)
+	require.Equal(t, th.BasicUser.Id, connection.ConnectedBy)
+	require.NotZero(t, connection.ConnectedAt)
+}
+
+func TestCompleteDropboxOAuthBadState(t *testing.T) {
+	th, ctx := setupDropboxOAuth(t)
+	serveTestDropbox(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("invalid state reached Dropbox: %s", r.URL.Path)
+		w.WriteHeader(http.StatusBadRequest)
+	})
+	check := func(ctx request.CTX, state string) {
+		t.Helper()
+		_, appErr := th.App.CompleteDropboxOAuth(ctx, ctx.Session().UserId, state, "test-code")
+		require.NotNil(t, appErr)
+		require.Equal(t, http.StatusBadRequest, appErr.StatusCode)
+		require.Equal(t, "app.dropbox.oauth_state.app_error", appErr.Id)
+	}
+	check(ctx, model.NewRandomString(model.TokenSize))
+	otherUserState := startDropboxOAuthTestState(t, th, ctx)
+	check(ctx.WithSession(&model.Session{Id: model.NewId(), UserId: th.BasicUser2.Id}), otherUserState)
+	check(ctx, otherUserState)
+	otherSessionState := startDropboxOAuthTestState(t, th, ctx)
+	check(ctx.WithSession(&model.Session{Id: model.NewId(), UserId: th.BasicUser.Id}), otherSessionState)
+
+	expired := model.NewToken("dropbox_oauth", `{"user_id":"`+th.BasicUser.Id+`","session_id":"`+ctx.Session().Id+`","team_id":"`+th.BasicTeam.Id+`"}`)
+	expired.CreateAt -= int64(11 * time.Minute / time.Millisecond)
+	require.NoError(t, th.Store.Token().Save(expired))
+	check(ctx, expired.Token)
 }

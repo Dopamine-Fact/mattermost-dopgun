@@ -699,3 +699,130 @@ func (a *App) FinishDropboxUpload(rctx request.CTX, teamID, userID, uploadID str
 	state.uploadsMu.Unlock()
 	return metadata.entry(upload.connection.RootPath), nil
 }
+
+const (
+	dropboxOAuthTokenType = "dropbox_oauth"
+	dropboxOAuthLifetime  = 10 * time.Minute
+	dropboxOAuthScopes    = "files.metadata.read files.content.read files.content.write account_info.read"
+)
+
+type dropboxOAuthState struct {
+	UserID    string `json:"user_id"`
+	SessionID string `json:"session_id"`
+	TeamID    string `json:"team_id"`
+}
+
+func (a *App) DropboxRedirectURI() string {
+	return strings.TrimRight(a.GetSiteURL(), "/") + "/api/v4/dropbox/oauth/complete"
+}
+
+func (a *App) checkDropboxOAuthConfig() *model.AppError {
+	settings := a.Config().DropboxSettings
+	if !*settings.Enable {
+		return model.NewAppError("Dropbox", "app.dropbox.disabled.app_error", nil, "", http.StatusNotImplemented)
+	}
+	if strings.TrimSpace(*settings.AppKey) == "" || strings.TrimSpace(*settings.AppSecret) == "" || a.GetSiteURL() == "" {
+		return model.NewAppError("Dropbox", "app.dropbox.oauth_config.app_error", nil, "", http.StatusBadRequest)
+	}
+	return nil
+}
+
+func dropboxOAuthStateError() *model.AppError {
+	return model.NewAppError("Dropbox", "app.dropbox.oauth_state.app_error", nil, "", http.StatusBadRequest)
+}
+
+func (a *App) StartDropboxOAuth(rctx request.CTX, userID, teamID string) (string, *model.AppError) {
+	if appErr := a.checkDropboxOAuthConfig(); appErr != nil {
+		return "", appErr
+	}
+	session := rctx.Session()
+	if session == nil || session.Id == "" || session.UserId != userID {
+		return "", dropboxOAuthStateError()
+	}
+	if _, appErr := a.GetTeam(teamID); appErr != nil {
+		return "", appErr
+	}
+	state, _ := json.Marshal(dropboxOAuthState{UserID: userID, SessionID: session.Id, TeamID: teamID})
+	token := model.NewToken(dropboxOAuthTokenType, string(state))
+	if err := a.Srv().Store().Token().Save(token); err != nil {
+		return "", model.NewAppError("Dropbox", "app.dropbox.store.app_error", nil, "", http.StatusInternalServerError)
+	}
+	query := url.Values{
+		"client_id":         {*a.Config().DropboxSettings.AppKey},
+		"redirect_uri":      {a.DropboxRedirectURI()},
+		"response_type":     {"code"},
+		"token_access_type": {"offline"},
+		"scope":             {dropboxOAuthScopes},
+		"state":             {token.Token},
+	}
+	return "https://www.dropbox.com/oauth2/authorize?" + query.Encode(), nil
+}
+
+func (a *App) CompleteDropboxOAuth(rctx request.CTX, userID, state, code string) (string, *model.AppError) {
+	if len(state) != model.TokenSize {
+		return "", dropboxOAuthStateError()
+	}
+	token, err := a.Srv().Store().Token().ConsumeOnce(dropboxOAuthTokenType, state)
+	var notFound *store.ErrNotFound
+	if errors.As(err, &notFound) {
+		return "", dropboxOAuthStateError()
+	}
+	if err != nil {
+		return "", model.NewAppError("Dropbox", "app.dropbox.store.app_error", nil, "", http.StatusInternalServerError)
+	}
+	var data dropboxOAuthState
+	session := rctx.Session()
+	if session == nil || session.Id == "" || session.UserId != userID ||
+		model.GetMillis()-token.CreateAt >= dropboxOAuthLifetime.Milliseconds() ||
+		json.Unmarshal([]byte(token.Extra), &data) != nil ||
+		data.UserID != userID || data.SessionID != session.Id || !model.IsValidId(data.TeamID) || code == "" {
+		return "", dropboxOAuthStateError()
+	}
+	if appErr := a.checkDropboxOAuthConfig(); appErr != nil {
+		return data.TeamID, appErr
+	}
+	if _, appErr := a.GetTeam(data.TeamID); appErr != nil {
+		return data.TeamID, appErr
+	}
+
+	credentials, appErr := a.exchangeDropboxToken(rctx.Context(), url.Values{
+		"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.DropboxRedirectURI()},
+	})
+	if appErr != nil {
+		return data.TeamID, appErr
+	}
+	if credentials.RefreshToken == "" {
+		return data.TeamID, dropboxUnavailable()
+	}
+	account := struct {
+		ID    string `json:"account_id"`
+		Email string `json:"email"`
+		Name  struct {
+			DisplayName string `json:"display_name"`
+		} `json:"name"`
+		RootInfo struct {
+			RootNamespaceID string `json:"root_namespace_id"`
+			HomeNamespaceID string `json:"home_namespace_id"`
+		} `json:"root_info"`
+	}{}
+	status, _, appErr := sendDropbox(rctx.Context(), dropboxAPIURL+"/2/users/get_current_account", credentials.AccessToken, nil, json.RawMessage("null"), nil, &account)
+	if appErr != nil {
+		return data.TeamID, appErr
+	}
+	if status != http.StatusOK || account.ID == "" {
+		return data.TeamID, dropboxUnavailable()
+	}
+	connection := &model.DropboxConnection{
+		TeamId: data.TeamID, AccountId: account.ID, AccountName: account.Name.DisplayName, AccountEmail: account.Email,
+		RootNamespaceId: account.RootInfo.RootNamespaceID, HomeNamespaceId: account.RootInfo.HomeNamespaceID,
+		RefreshToken: credentials.RefreshToken, ConnectedBy: userID, ConnectedAt: model.GetMillis(),
+	}
+	existing, appErr := a.GetDropboxConnection(data.TeamID)
+	if appErr != nil {
+		return data.TeamID, appErr
+	}
+	if existing != nil {
+		connection.RootPath = existing.RootPath
+	}
+	return data.TeamID, a.SaveDropboxConnection(connection)
+}

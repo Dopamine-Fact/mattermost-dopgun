@@ -8846,6 +8846,16 @@
     "description": "Returned when the team has no connection or the connected account has revoked access."
   },
   {
+    "id": "app.dropbox.oauth_config.app_error",
+    "translation": "Set the Dropbox app key, app secret, and Site URL before connecting.",
+    "description": "Returned when a system admin starts or completes Dropbox OAuth without the required server settings."
+  },
+  {
+    "id": "app.dropbox.oauth_state.app_error",
+    "translation": "The Dropbox connection request is invalid or has expired. Start the connection again.",
+    "description": "Returned when the Dropbox OAuth callback has an invalid, expired, reused, or mismatched state."
+  },
+  {
     "id": "app.dropbox.offset.app_error",
     "translation": "The Dropbox upload size, chunk, or offset is invalid.",
     "description": "Returned when an upload chunk or final byte count does not match the pending Dropbox upload."
