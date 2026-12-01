@@ -24,6 +24,48 @@ func TestTaskStore(t *testing.T, rctx request.CTX, ss store.Store) {
 	t.Run("RuleFields", func(t *testing.T) { testTaskRuleFields(t, ss) })
 	t.Run("GetPostIdsForTask", func(t *testing.T) { testTaskStoreGetPostIdsForTask(t, rctx, ss) })
 	t.Run("GetFolderTaskFiles", func(t *testing.T) { testTaskStoreGetFolderTaskFiles(t, rctx, ss) })
+	t.Run("GetLibraryTaskFilesSkipsArchivedChannels", func(t *testing.T) { testTaskStoreGetLibraryTaskFilesArchived(t, rctx, ss) })
+}
+
+func testTaskStoreGetLibraryTaskFilesArchived(t *testing.T, rctx request.CTX, ss store.Store) {
+	teamId, folderId, userId := model.NewId(), model.NewId(), model.NewId()
+	newChannel := func() *model.Channel {
+		channel, err := ss.Channel().Save(rctx, &model.Channel{TeamId: teamId, Name: "c-" + model.NewId(), DisplayName: "C", Type: model.ChannelTypeOpen}, 1000)
+		require.NoError(t, err)
+		return channel
+	}
+	episode, chat := newChannel(), newChannel()
+	section, err := ss.Task().SaveSection(&model.TaskSection{TeamId: teamId, Name: "Ep", ChannelId: episode.Id})
+	require.NoError(t, err)
+	withFile := func(task *model.Task) *model.FileInfo {
+		post, err := ss.Post().Save(rctx, &model.Post{ChannelId: chat.Id, UserId: userId, Message: "m", Props: model.StringInterface{"task_id": task.Id}})
+		require.NoError(t, err)
+		info, err := ss.FileInfo().Save(rctx, &model.FileInfo{CreatorId: userId, PostId: post.Id, ChannelId: chat.Id, Path: "p/" + post.Id, Name: post.Id + ".txt"})
+		require.NoError(t, err)
+		return info
+	}
+	episodeTask, err := ss.Task().Save(&model.Task{TeamId: teamId, SectionId: section.Id, CreatorId: userId, Title: "in episode", LibraryFolderId: folderId})
+	require.NoError(t, err)
+	looseTask, err := ss.Task().Save(&model.Task{TeamId: teamId, CreatorId: userId, Title: "no section", LibraryFolderId: folderId})
+	require.NoError(t, err)
+	episodeFile, looseFile := withFile(episodeTask), withFile(looseTask)
+	ids := func() []string {
+		files, err := ss.Task().GetLibraryTaskFiles(teamId, folderId, 10)
+		require.NoError(t, err)
+		out := []string{}
+		for _, f := range files {
+			out = append(out, f.Id)
+		}
+		return out
+	}
+
+	require.ElementsMatch(t, []string{episodeFile.Id, looseFile.Id}, ids())
+
+	require.NoError(t, ss.Channel().Delete(episode.Id, model.GetMillis()))
+	require.Equal(t, []string{looseFile.Id}, ids(), "the archived episode's task is hidden even where it is discussed elsewhere")
+
+	require.NoError(t, ss.Channel().Restore(episode.Id, model.GetMillis()))
+	require.ElementsMatch(t, []string{episodeFile.Id, looseFile.Id}, ids())
 }
 
 func testTaskStoreGetSectionByChannel(t *testing.T, ss store.Store) {

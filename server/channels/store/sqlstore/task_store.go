@@ -413,7 +413,8 @@ func (s *SqlTaskStore) GetFolderTaskFiles(channelId, folderId string, limit int)
 	return files, nil
 }
 
-// GetLibraryTaskFiles lists the message files, in the team's open channels, of the tasks reflected into a library folder.
+// GetLibraryTaskFiles lists the message files, in the team's open channels, of the tasks reflected into a library folder,
+// leaving out tasks whose own channel is archived.
 func (s *SqlTaskStore) GetLibraryTaskFiles(teamId, folderId string, limit int) ([]*model.DriveTaskFile, error) {
 	query := s.getQueryBuilder().
 		Select(s.stores.fileInfo.(*SqlFileInfoStore).queryFields...).
@@ -423,7 +424,11 @@ func (s *SqlTaskStore) GetLibraryTaskFiles(teamId, folderId string, limit int) (
 		Join("Channels ON Channels.Id = Posts.ChannelId").
 		Where(sq.Eq{"Channels.TeamId": teamId, "Channels.Type": model.ChannelTypeOpen, "Channels.DeleteAt": 0, "Posts.DeleteAt": 0, "FileInfo.DeleteAt": 0}).
 		Where(sq.NotEq{"Posts.Type": model.PostTypeBurnOnRead}).
-		Where(sq.Expr("Posts.Props->>'task_id' IN (SELECT Id FROM Tasks WHERE TeamId = ? AND LibraryFolderId = ?)", teamId, folderId)).
+		// tasks of a section whose channel is archived stay out, wherever their messages are
+		Where(sq.Expr(`Posts.Props->>'task_id' IN (SELECT Tasks.Id FROM Tasks
+			LEFT JOIN TaskSections ON TaskSections.Id = Tasks.SectionId
+			LEFT JOIN Channels TaskChannels ON TaskChannels.Id = TaskSections.ChannelId
+			WHERE Tasks.TeamId = ? AND Tasks.LibraryFolderId = ? AND COALESCE(TaskChannels.DeleteAt, 0) = 0)`, teamId, folderId)).
 		OrderBy("Posts.CreateAt DESC", "FileInfo.Id DESC").
 		Limit(uint64(limit))
 	rows := []*driveTaskFileRow{}

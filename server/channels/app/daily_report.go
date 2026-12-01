@@ -82,6 +82,10 @@ func (a *App) finishedTasksForDay(teamID, userID string, loc *time.Location, dat
 	if err != nil {
 		return nil, dailyReportStoreError("finishedTasksForDay", teamID, err)
 	}
+	hidden, appErr := a.archivedTaskSections(sections)
+	if appErr != nil {
+		return nil, appErr
+	}
 	sectionNames := make(map[string]string, len(sections))
 	for _, s := range sections {
 		sectionNames[s.Id] = s.Name
@@ -89,7 +93,7 @@ func (a *App) finishedTasksForDay(teamID, userID string, loc *time.Location, dat
 
 	result := []model.DailyReportTask{}
 	for _, t := range tasks {
-		if t.AssigneeId == userID && t.Status == model.TaskStatusDone && t.UpdateAt >= from && t.UpdateAt < to {
+		if t.AssigneeId == userID && t.Status == model.TaskStatusDone && t.UpdateAt >= from && t.UpdateAt < to && !hidden[t.SectionId] {
 			result = append(result, model.DailyReportTask{Id: t.Id, Title: t.Title, SectionName: sectionNames[t.SectionId]})
 		}
 	}

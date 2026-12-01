@@ -5,6 +5,7 @@ package app
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -268,4 +269,78 @@ func TestTaskApprovalAndSubtasks(t *testing.T) {
 		_, appErr := th.App.PatchTask(th.Context, parent, status(model.TaskStatusDone), "")
 		requireErr(appErr, "app.task.subtasks_open.app_error")
 	})
+}
+
+func TestArchivedChannelTasksHidden(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := Setup(t).InitBasic(t)
+	clone := *th.BasicTeam
+	clone.TasksEnabled = true
+	clone.RevisionsEnabled = true // a section linked to a channel is an episode's
+	_, err := th.App.Srv().Store().Team().Update(&clone)
+	require.NoError(t, err)
+	teamID := th.BasicTeam.Id
+	channel := th.CreateChannel(t, th.BasicTeam)
+
+	episode, appErr := th.App.CreateTaskSection(th.Context, &model.TaskSection{TeamId: teamID, Name: "Episode", ChannelId: channel.Id}, "")
+	require.Nil(t, appErr)
+	plain, appErr := th.App.CreateTaskSection(th.Context, &model.TaskSection{TeamId: teamID, Name: "Plain"}, "")
+	require.Nil(t, appErr)
+	mk := func(sectionID, title string) *model.Task {
+		task, appErr := th.App.CreateTask(th.Context, &model.Task{TeamId: teamID, SectionId: sectionID, CreatorId: th.BasicUser.Id, AssigneeId: th.BasicUser.Id, Status: model.TaskStatusDone, Title: title}, "")
+		require.Nil(t, appErr)
+		return task
+	}
+	archivedTask, plainTask, looseTask := mk(episode.Id, "in episode"), mk(plain.Id, "in plain"), mk("", "loose")
+	stage, appErr := th.App.CreateTaskStage(th.Context, &model.TaskStage{TeamId: teamID, SectionId: episode.Id, Name: "Animation"}, "")
+	require.Nil(t, appErr)
+
+	visible := func() (tasks, sections, stages, reported []string) {
+		ts, appErr := th.App.GetVisibleTasksForTeam(teamID)
+		require.Nil(t, appErr)
+		for _, x := range ts {
+			tasks = append(tasks, x.Id)
+		}
+		ss, appErr := th.App.GetTaskSectionsForTeam(teamID)
+		require.Nil(t, appErr)
+		for _, x := range ss {
+			sections = append(sections, x.Id)
+		}
+		sts, appErr := th.App.GetTaskStagesForTeam(teamID)
+		require.Nil(t, appErr)
+		for _, x := range sts {
+			stages = append(stages, x.Id)
+		}
+		done, appErr := th.App.finishedTasksForDay(teamID, th.BasicUser.Id, time.UTC, time.Now().UTC().Format(time.DateOnly))
+		require.Nil(t, appErr)
+		for _, x := range done {
+			reported = append(reported, x.Id)
+		}
+		return
+	}
+	requireAll := func() {
+		tasks, sections, stages, reported := visible()
+		require.ElementsMatch(t, []string{archivedTask.Id, plainTask.Id, looseTask.Id}, tasks)
+		require.ElementsMatch(t, []string{episode.Id, plain.Id}, sections)
+		require.Equal(t, []string{stage.Id}, stages)
+		require.ElementsMatch(t, []string{archivedTask.Id, plainTask.Id, looseTask.Id}, reported)
+	}
+
+	requireAll()
+
+	require.Nil(t, th.App.DeleteChannel(th.Context, channel, th.BasicUser.Id))
+	tasks, sections, stages, reported := visible()
+	require.ElementsMatch(t, []string{plainTask.Id, looseTask.Id}, tasks)
+	require.Equal(t, []string{plain.Id}, sections)
+	require.Empty(t, stages)
+	require.ElementsMatch(t, []string{plainTask.Id, looseTask.Id}, reported)
+	all, appErr := th.App.GetTasksForTeam(teamID)
+	require.Nil(t, appErr)
+	require.Len(t, all, 3, "rule checks still see every task, and archiving changes no task")
+
+	archived, appErr := th.App.GetChannel(th.Context, channel.Id)
+	require.Nil(t, appErr)
+	_, appErr = th.App.RestoreChannel(th.Context, archived, th.BasicUser.Id)
+	require.Nil(t, appErr)
+	requireAll()
 }
