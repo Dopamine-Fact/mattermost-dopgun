@@ -1,7 +1,8 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {useEffect, useRef, useState} from 'react';
+import classNames from 'classnames';
+import React, {useEffect, useState} from 'react';
 import {FormattedMessage, useIntl} from 'react-intl';
 import {useDispatch, useSelector} from 'react-redux';
 
@@ -21,6 +22,7 @@ import type {GlobalState} from 'types/store';
 
 import TaskPostComposer from './task_post_composer';
 import TaskPostList from './task_post_list';
+import {useFileDrop} from './use_file_drop';
 
 type Props = {
     taskId: string;
@@ -45,7 +47,8 @@ const TaskComments = ({taskId, canManage, channelId}: Props) => {
     const [files, setFiles] = useState<File[]>([]);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState('');
-    const fileInput = useRef<HTMLInputElement>(null);
+    const addFiles = (added: File[]) => setFiles((prev) => [...prev, ...added]);
+    const {dropRef, dragging} = useFileDrop(addFiles);
 
     useEffect(() => {
         let current = true;
@@ -80,9 +83,6 @@ const TaskComments = ({taskId, canManage, channelId}: Props) => {
             setComments((prev) => [...prev, comment]);
             setMessage('');
             setFiles([]);
-            if (fileInput.current) {
-                fileInput.current.value = '';
-            }
         } catch (err) {
             setError(errorMessage(err));
         }
@@ -178,7 +178,8 @@ const TaskComments = ({taskId, canManage, channelId}: Props) => {
 
             {!channelId && (
                 <form
-                    className='TaskComments__composer'
+                    ref={dropRef}
+                    className={classNames('TaskComments__composer', {'TaskComments__composer--dropping': dragging})}
                     onSubmit={submit}
                 >
                     <textarea
@@ -202,11 +203,13 @@ const TaskComments = ({taskId, canManage, channelId}: Props) => {
                         >
                             <PaperclipIcon size={18}/>
                             <input
-                                ref={fileInput}
                                 type='file'
                                 multiple={true}
                                 hidden={true}
-                                onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                                onChange={(e) => {
+                                    addFiles(Array.from(e.target.files ?? []));
+                                    e.target.value = ''; // picking the same file again still fires a change
+                                }}
                                 aria-label={formatMessage({id: 'tasks.comments.attach', defaultMessage: 'Attach files'})}
                             />
                         </label>

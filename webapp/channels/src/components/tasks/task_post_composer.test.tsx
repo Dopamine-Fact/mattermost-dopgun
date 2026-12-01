@@ -78,6 +78,44 @@ describe('TaskPostComposer', () => {
         expect(form.get('files')).toBeInstanceOf(File);
     });
 
+    test('shows the attach button with its file input hidden', () => {
+        renderComposer();
+        const input = screen.getByLabelText('Attach files');
+        expect(input).toHaveAttribute('type', 'file');
+        expect(input).not.toBeVisible();
+        expect(screen.getByTitle('Attach files')).toBeVisible();
+    });
+
+    test('dropped files are attached here, highlighted while dragged, and not handed to the channel box', () => {
+        const channelDrop = jest.fn();
+        const {container} = renderComposer();
+        container.addEventListener('drop', channelDrop);
+        const form = screen.getByRole('textbox', {name: 'Message'}).closest('form')!;
+        const frame = new File(['x'], 'frame.png', {type: 'image/png'});
+        const dataTransfer = {types: ['Files'], files: [frame], items: []};
+
+        fireEvent.dragEnter(form, {dataTransfer});
+        fireEvent.dragEnter(screen.getByRole('textbox', {name: 'Message'}), {dataTransfer});
+        fireEvent.dragLeave(screen.getByRole('textbox', {name: 'Message'}), {dataTransfer});
+        expect(form).toHaveClass('TaskComments__composer--dropping');
+        fireEvent.dragLeave(form, {dataTransfer});
+        expect(form).not.toHaveClass('TaskComments__composer--dropping');
+
+        fireEvent.dragEnter(form, {dataTransfer});
+        fireEvent.drop(form, {dataTransfer});
+        expect(screen.getByText('frame.png')).toBeInTheDocument();
+        expect(screen.getByRole('button', {name: 'Send'})).toBeEnabled();
+        expect(form).not.toHaveClass('TaskComments__composer--dropping');
+        expect(channelDrop).not.toHaveBeenCalled();
+    });
+
+    test('dragged text is left to the textarea', () => {
+        renderComposer();
+        const form = screen.getByRole('textbox', {name: 'Message'}).closest('form')!;
+        fireEvent.dragEnter(form, {dataTransfer: {types: ['text/plain'], files: [], items: []}});
+        expect(form).not.toHaveClass('TaskComments__composer--dropping');
+    });
+
     test('a non-member of an open channel is offered to join it', async () => {
         renderComposer({member: false});
         expect(screen.queryByRole('textbox')).toBeNull();
