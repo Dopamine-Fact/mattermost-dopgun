@@ -10,6 +10,7 @@ export type PersonalNote = {
     user_id: string;
     title: string;
     message: string;
+    color?: string;
     visibility: PersonalNoteVisibility;
     date: string;
     time: string;
@@ -20,6 +21,6 @@ export type PersonalNote = {
     update_at: number;
 };
 
-export type PersonalNotePatch = Partial<Pick<PersonalNote, 'title' | 'message' | 'visibility' | 'date' | 'time' | 'remind_minutes'>> & {done?: boolean};
+export type PersonalNotePatch = Partial<Pick<PersonalNote, 'title' | 'message' | 'color' | 'visibility' | 'date' | 'time' | 'remind_minutes'>> & {done?: boolean};
 
 export type PersonalNotesQuery = {from?: string; to?: string; undated?: boolean; only_mine?: boolean};

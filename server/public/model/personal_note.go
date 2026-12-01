@@ -30,6 +30,7 @@ type PersonalNote struct {
 	UserId        string `json:"user_id"`
 	Title         string `json:"title"`
 	Message       string `json:"message"`
+	Color         string `json:"color"` // #RRGGBB, "" = default
 	Visibility    string `json:"visibility"`
 	Date          string `json:"date"` // YYYY-MM-DD, "" = undated
 	Time          string `json:"time"` // HH:MM, "" = all day
@@ -43,6 +44,7 @@ type PersonalNote struct {
 type PersonalNotePatch struct {
 	Title         *string `json:"title"`
 	Message       *string `json:"message"`
+	Color         *string `json:"color"`
 	Visibility    *string `json:"visibility"`
 	Date          *string `json:"date"`
 	Time          *string `json:"time"`
@@ -83,6 +85,9 @@ func (n *PersonalNote) Patch(p *PersonalNotePatch) {
 	}
 	if p.Message != nil {
 		n.Message = *p.Message
+	}
+	if p.Color != nil {
+		n.Color = *p.Color
 	}
 	if p.Visibility != nil {
 		n.Visibility = *p.Visibility
@@ -133,6 +138,9 @@ func (n *PersonalNote) IsValid() *AppError {
 	}
 	if utf8.RuneCountInString(n.Message) > PersonalNoteMessageMaxRunes {
 		return invalid("message")
+	}
+	if n.Color != "" && !hexColorRegex.MatchString(n.Color) {
+		return NewAppError("PersonalNote.IsValid", "model.personal_note.is_valid.color.app_error", nil, "id="+n.Id, http.StatusBadRequest)
 	}
 	if n.Visibility != PersonalNoteVisibilityPrivate && n.Visibility != PersonalNoteVisibilityTeam {
 		return invalid("visibility")

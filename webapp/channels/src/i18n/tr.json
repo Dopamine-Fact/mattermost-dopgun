@@ -7023,6 +7023,7 @@
   "persist_notification.too_many.title": "Çok fazla alıcı var",
   "personal_notes.dialog.allDay": "Tüm gün",
   "personal_notes.dialog.cancel": "İptal",
+  "personal_notes.dialog.color": "Not rengi",
   "personal_notes.dialog.confirmDelete": "Kalıcı olarak sil",
   "personal_notes.dialog.date": "Tarih",
   "personal_notes.dialog.delete": "Sil",

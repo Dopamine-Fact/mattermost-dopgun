@@ -9,6 +9,7 @@ import type {PersonalNote, PersonalNoteVisibility} from '@mattermost/types/perso
 
 import {Client4} from 'mattermost-redux/client';
 
+import NoteColorPalette from './note_color_palette';
 import {NO_REMINDER, reminderOptions, toLocalDateString, validateNote} from './note_utils';
 
 type Props = {
@@ -56,10 +57,12 @@ const NoteDialog = ({teamId, note: initial, readOnly, ownerName, onClose, onChan
                 time: note.time ?? '',
                 remind_minutes: note.date ? note.remind_minutes ?? NO_REMINDER : NO_REMINDER,
             };
+            const color = note.color ?? '';
             if (isNew) {
-                await Client4.createPersonalNote(teamId, fields);
+                await Client4.createPersonalNote(teamId, {...fields, color});
             } else {
-                await Client4.patchPersonalNote(teamId, initial.id!, {...fields, done});
+                const colorPatch = color === (initial.color ?? '') ? {} : {color};
+                await Client4.patchPersonalNote(teamId, initial.id!, {...fields, ...colorPatch, done});
             }
             onChanged();
             close();
@@ -191,6 +194,11 @@ const NoteDialog = ({teamId, note: initial, readOnly, ownerName, onClose, onChan
                         onChange={(e) => set({message: e.target.value})}
                     />
                 </label>
+                <NoteColorPalette
+                    color={note.color ?? ''}
+                    disabled={saving}
+                    onChange={(color) => set({color})}
+                />
                 <div className='PersonalNoteDialog__row'>
                     <label className='PersonalNoteDialog__check'>
                         <input

@@ -95,13 +95,18 @@ func TestPersonalNoteCreate(t *testing.T) {
 
 	created := createNote(t, ctx, th.Client, teamID, &model.PersonalNote{
 		Title: "  Send report  ", UserId: th.BasicUser2.Id, TeamId: model.NewId(),
-		Date: "2099-01-01", Time: "10:00", RemindMinutes: 15,
+		Date: "2099-01-01", Time: "10:00", RemindMinutes: 15, Color: "#aec9f5",
 	})
 	require.Equal(t, th.BasicUser.Id, created.UserId)
 	require.Equal(t, teamID, created.TeamId)
 	require.Equal(t, "Send report", created.Title)
+	require.Equal(t, "#aec9f5", created.Color)
 	require.Equal(t, model.PersonalNoteVisibilityPrivate, created.Visibility)
 	require.Positive(t, created.RemindAt)
+
+	got, _, err := th.Client.GetPersonalNote(ctx, teamID, created.Id)
+	require.NoError(t, err)
+	require.Equal(t, created.Color, got.Color)
 
 	_, resp, err := th.Client.CreatePersonalNote(ctx, teamID, &model.PersonalNote{Title: "   ", RemindMinutes: -1})
 	CheckErrorID(t, err, "model.personal_note.is_valid.title.app_error")

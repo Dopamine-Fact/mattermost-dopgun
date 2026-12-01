@@ -48,6 +48,12 @@ describe('noteToEvent', () => {
         expect(noteToEvent(note({user_id: 'ayse', visibility: 'team'}), 'me', 'Ayşe').editable).toBe(false);
     });
 
+    test('a custom color renders as a filled event with contrasting text', () => {
+        const event = noteToEvent(note({color: '#aec9f5'}), 'me', 'Me');
+        expect(event).toMatchObject({display: 'block', backgroundColor: '#aec9f5', textColor: '#000000'});
+        expect(noteToEvent(note({color: ''}), 'me', 'Me').backgroundColor).toBeUndefined();
+    });
+
     test('carries the note and marks done and teammate notes', () => {
         const event = noteToEvent(note({user_id: 'ayse', visibility: 'team', done_at: 5}), 'me', 'Ayşe');
         expect(event.extendedProps?.note.id).toBe('n1');

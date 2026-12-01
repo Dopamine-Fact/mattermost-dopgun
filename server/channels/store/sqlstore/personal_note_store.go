@@ -21,7 +21,7 @@ func newSqlPersonalNoteStore(sqlStore *SqlStore) store.PersonalNoteStore {
 	return &SqlPersonalNoteStore{sqlStore}
 }
 
-var personalNoteColumns = []string{"Id", "TeamId", "UserId", "Title", "Message", "Visibility", "Date", "Time",
+var personalNoteColumns = []string{"Id", "TeamId", "UserId", "Title", "Message", "Color", "Visibility", "Date", "Time",
 	"RemindMinutes", "RemindAt", "DoneAt", "CreateAt", "UpdateAt"}
 
 func (s *SqlPersonalNoteStore) selectNotes() sq.SelectBuilder {
@@ -42,7 +42,7 @@ func (s *SqlPersonalNoteStore) Save(n *model.PersonalNote) (*model.PersonalNote,
 	_, err := s.GetMaster().ExecBuilder(s.getQueryBuilder().
 		Insert("PersonalNotes").
 		Columns(personalNoteColumns...).
-		Values(n.Id, n.TeamId, n.UserId, n.Title, n.Message, n.Visibility, n.Date, n.Time,
+		Values(n.Id, n.TeamId, n.UserId, n.Title, n.Message, n.Color, n.Visibility, n.Date, n.Time,
 			n.RemindMinutes, n.RemindAt, n.DoneAt, n.CreateAt, n.UpdateAt))
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to save PersonalNote with id=%s", n.Id)
@@ -69,6 +69,7 @@ func (s *SqlPersonalNoteStore) Update(n *model.PersonalNote) (*model.PersonalNot
 		Update("PersonalNotes").
 		Set("Title", n.Title).
 		Set("Message", n.Message).
+		Set("Color", n.Color).
 		Set("Visibility", n.Visibility).
 		Set("Date", n.Date).
 		Set("Time", n.Time).

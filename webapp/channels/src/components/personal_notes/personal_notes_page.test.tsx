@@ -148,6 +148,30 @@ describe('PersonalNotesPage', () => {
         expect(screen.getByDisplayValue('Mine')).toBeInTheDocument();
     });
 
+    test('saves the selected color when creating a note', async () => {
+        const create = jest.spyOn(Client4, 'createPersonalNote').mockResolvedValue(note({color: '#aec9f5'}));
+        renderPage();
+        fireEvent.click(screen.getByRole('button', {name: 'Note'}));
+        fireEvent.change(await screen.findByRole('textbox', {name: 'Title'}), {target: {value: 'Blue note'}});
+        expect(screen.getByRole('radio', {name: 'Default'})).toBeChecked();
+        fireEvent.click(screen.getByRole('radio', {name: 'Blue'}));
+        expect(screen.getByRole('radio', {name: 'Blue'})).toBeChecked();
+        fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+        await waitFor(() => expect(create).toHaveBeenCalledWith('team1', expect.objectContaining({title: 'Blue note', color: '#aec9f5'})));
+    });
+
+    test('resets the saved color of an existing note', async () => {
+        getNotes.mockImplementation(async (_teamId, query) => (query.undated ? [] : [note({color: '#aec9f5'})]));
+        const patch = jest.spyOn(Client4, 'patchPersonalNote').mockResolvedValue(note({color: ''}));
+        renderPage();
+        fireEvent.click(screen.getByText('fire-datesSet'));
+        fireEvent.click(await screen.findByText('Mine'));
+        expect(await screen.findByRole('radio', {name: 'Blue'})).toBeChecked();
+        fireEvent.click(screen.getByRole('radio', {name: 'Default'}));
+        fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+        await waitFor(() => expect(patch).toHaveBeenCalledWith('team1', 'n1', expect.objectContaining({color: ''})));
+    });
+
     test('a rejected drop is reverted', async () => {
         jest.spyOn(Client4, 'patchPersonalNote').mockRejectedValue(new Error('nope'));
         renderPage();

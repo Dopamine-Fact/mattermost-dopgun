@@ -19402,6 +19402,11 @@
     "description": "API error when an outgoing OAuth connection's last-update timestamp is unset; 'Update at' names the UpdateAt field."
   },
   {
+    "id": "model.personal_note.is_valid.color.app_error",
+    "translation": "The note color must be a six-digit hexadecimal color such as #AEC9F5.",
+    "description": "API validation error when a calendar note is saved with an invalid color code."
+  },
+  {
     "id": "model.personal_note.is_valid.date.app_error",
     "translation": "The date must be in YYYY-MM-DD format.",
     "description": "Validation error when a personal note (Calendar page) is saved with a malformed date."

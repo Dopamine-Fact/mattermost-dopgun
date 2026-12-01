@@ -8,6 +8,8 @@ import {FormattedMessage, useIntl} from 'react-intl';
 import {LockOutlineIcon} from '@mattermost/compass-icons/components';
 import type {PersonalNote} from '@mattermost/types/personal_notes';
 
+import {getNoteColorStyle} from './note_utils';
+
 type Props = {
     notes: PersonalNote[];
     currentUserId: string;
@@ -38,6 +40,7 @@ const UndatedList = ({notes, currentUserId, ownerName, onOpen, onToggleDone}: Pr
                 <ul>
                     {notes.map((note) => {
                         const own = note.user_id === currentUserId;
+                        const colorStyle = getNoteColorStyle(note.color);
                         return (
                             <li
                                 key={note.id}
@@ -52,7 +55,8 @@ const UndatedList = ({notes, currentUserId, ownerName, onOpen, onToggleDone}: Pr
                                 />
                                 <button
                                     type='button'
-                                    className='PersonalNotes__undatedTitle'
+                                    className={classNames('PersonalNotes__undatedTitle', {'PersonalNotes__undatedTitle--colored': colorStyle})}
+                                    style={colorStyle}
                                     onClick={() => onOpen(note)}
                                 >
                                     {note.title}

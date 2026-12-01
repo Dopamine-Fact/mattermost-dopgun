@@ -29783,6 +29783,10 @@
     "defaultMessage": "Cancel",
     "description": "Calendar page (personal notes): button that closes the note dialog without saving."
   },
+  "personal_notes.dialog.color": {
+    "defaultMessage": "Note color",
+    "description": "Label of the color palette in the calendar note editor."
+  },
   "personal_notes.dialog.confirmDelete": {
     "defaultMessage": "Delete for good",
     "description": "Calendar page (personal notes): second click of the Delete button in the note dialog; deleting cannot be undone."

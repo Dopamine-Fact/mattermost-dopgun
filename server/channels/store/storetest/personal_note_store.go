@@ -40,7 +40,9 @@ func personalNoteTitles(notes []*model.PersonalNote) []string {
 }
 
 func testPersonalNoteSaveGetUpdateDelete(t *testing.T, ss store.Store) {
-	n := savePersonalNote(t, ss, newPersonalNote(model.NewId(), model.NewId(), "Send report", "2026-11-25", "10:00", model.PersonalNoteVisibilityPrivate))
+	input := newPersonalNote(model.NewId(), model.NewId(), "Send report", "2026-11-25", "10:00", model.PersonalNoteVisibilityPrivate)
+	input.Color = "#aec9f5"
+	n := savePersonalNote(t, ss, input)
 
 	got, err := ss.PersonalNote().Get(n.Id)
 	require.NoError(t, err)
@@ -48,12 +50,14 @@ func testPersonalNoteSaveGetUpdateDelete(t *testing.T, ss store.Store) {
 
 	got.Title = "Send the report"
 	got.DoneAt = 5
+	got.Color = ""
 	_, err = ss.PersonalNote().Update(got)
 	require.NoError(t, err)
 	got, err = ss.PersonalNote().Get(n.Id)
 	require.NoError(t, err)
 	require.Equal(t, "Send the report", got.Title)
 	require.Equal(t, int64(5), got.DoneAt)
+	require.Empty(t, got.Color)
 
 	require.NoError(t, ss.PersonalNote().Delete(n.Id))
 	_, err = ss.PersonalNote().Get(n.Id)

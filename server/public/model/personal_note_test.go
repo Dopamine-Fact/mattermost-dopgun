@@ -34,6 +34,8 @@ func TestPersonalNoteIsValid(t *testing.T) {
 		"valid all-day":         {func(n *PersonalNote) { n.Time = "" }, ""},
 		"valid undated":         {func(n *PersonalNote) { n.Date, n.Time = "", "" }, ""},
 		"valid team":            {func(n *PersonalNote) { n.Visibility = PersonalNoteVisibilityTeam }, ""},
+		"valid color":           {func(n *PersonalNote) { n.Color = "#AeC9f5" }, ""},
+		"invalid color":         {func(n *PersonalNote) { n.Color = "#abc" }, "model.personal_note.is_valid.color.app_error"},
 		"valid reminder":        {func(n *PersonalNote) { n.RemindMinutes = 10080 }, ""},
 		"title 200 runes":       {func(n *PersonalNote) { n.Title = strings.Repeat("ş", 200) }, ""},
 		"bad id":                {func(n *PersonalNote) { n.Id = "x" }, "model.personal_note.is_valid.id.app_error"},
@@ -127,9 +129,14 @@ func TestPersonalNotePatch(t *testing.T) {
 
 	title := "New title"
 	minutes := 30
+	n.Patch(&PersonalNotePatch{Color: new("#aec9f5")})
 	n.Patch(&PersonalNotePatch{Title: &title, RemindMinutes: &minutes})
 	assert.Equal(t, "New title", n.Title)
 	assert.Equal(t, 30, n.RemindMinutes)
 	assert.Equal(t, "2026-11-25", n.Date)
 	assert.Equal(t, "10:00", n.Time)
+	assert.Equal(t, "#aec9f5", n.Color)
+
+	n.Patch(&PersonalNotePatch{Color: new("")})
+	assert.Empty(t, n.Color)
 }

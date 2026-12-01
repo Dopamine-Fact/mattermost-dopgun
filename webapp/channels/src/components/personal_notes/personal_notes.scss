@@ -10,10 +10,8 @@
     --fc-border-color: rgba(var(--center-channel-color-rgb), 0.12);
     --fc-page-bg-color: var(--center-channel-bg);
     --fc-neutral-bg-color: rgba(var(--center-channel-color-rgb), 0.04);
-    --fc-today-bg-color: rgba(var(--button-bg-rgb), 0.08);
-    --fc-event-bg-color: var(--button-bg);
-    --fc-event-border-color: var(--button-bg);
-    --fc-event-text-color: var(--button-color);
+    --fc-today-bg-color: rgba(var(--button-bg-rgb), 0.16);
+    --fc-event-text-color: var(--center-channel-color);
     --fc-button-bg-color: var(--center-channel-bg);
     --fc-button-border-color: rgba(var(--center-channel-color-rgb), 0.16);
     --fc-button-text-color: var(--center-channel-color);
@@ -37,18 +35,74 @@
         color: inherit;
     }
 
-    .PersonalNote--team {
-        border-color: rgba(var(--center-channel-color-rgb), 0.24);
-        background: rgba(var(--center-channel-color-rgb), 0.08);
-        color: var(--center-channel-color);
+    .fc .fc-col-header-cell {
+        background-color: rgba(var(--button-bg-rgb), 0.08);
     }
 
-    .fc-daygrid-dot-event.PersonalNote--own .PersonalNote__event {
-        color: var(--button-bg);
+    .fc .fc-col-header-cell-cushion {
+        padding: 6px 8px;
+    }
+
+    .fc .fc-col-header-cell:is(.fc-day-sat, .fc-day-sun) {
+        background-color: rgba(var(--semantic-color-info), 0.18);
+    }
+
+    .fc :is(.fc-daygrid-day, .fc-timegrid-col):is(.fc-day-sat, .fc-day-sun):not(.fc-day-today, .fc-day-other) {
+        background-color: rgba(var(--semantic-color-info), 0.1);
+    }
+
+    .fc .fc-day-other {
+        background-color: var(--fc-neutral-bg-color);
+    }
+
+    .fc .fc-day-other .fc-daygrid-day-top {
+        opacity: 0.76;
+    }
+
+    .fc .fc-col-header-cell.fc-day-today {
+        background-color: var(--fc-today-bg-color);
+    }
+
+    .fc .fc-day-today :is(.fc-daygrid-day-number, .fc-col-header-cell-cushion) {
+        min-width: 24px;
+        padding: 2px 6px;
+        border-radius: var(--radius-pill);
+        margin: 3px;
+        background-color: var(--button-bg);
+        color: var(--button-color);
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .fc .PersonalNote {
+        --personal-note-accent-rgb: var(--button-bg-rgb);
+
+        border: 1px solid rgba(var(--personal-note-accent-rgb), 0.32);
+        background-color: rgba(var(--personal-note-accent-rgb), 0.16);
+        border-inline-start: 3px solid rgb(var(--personal-note-accent-rgb));
+        padding-inline: 4px;
+
+        &:hover {
+            background-color: rgba(var(--personal-note-accent-rgb), 0.24);
+        }
+
+        &--team {
+            --personal-note-accent-rgb: var(--semantic-color-success);
+        }
+
+        &--done {
+            --personal-note-accent-rgb: var(--center-channel-color-rgb);
+
+            background-color: rgba(var(--personal-note-accent-rgb), 0.08);
+            border-inline-start-color: rgba(var(--personal-note-accent-rgb), 0.48);
+
+            &:hover {
+                background-color: rgba(var(--personal-note-accent-rgb), 0.12);
+            }
+        }
     }
 
     .PersonalNote--done .PersonalNote__title {
-        opacity: 0.64;
         text-decoration: line-through;
     }
 }
@@ -86,6 +140,7 @@
     display: inline-flex;
     overflow: hidden;
     min-width: 0;
+    max-width: 100%;
     align-items: center;
     gap: 4px;
     white-space: nowrap;
@@ -99,10 +154,18 @@
 .PersonalNote__owner,
 .PersonalNotes__owner {
     font-size: 11px;
+}
+
+.PersonalNotes__owner {
     opacity: 0.72;
 }
 
 .PersonalNotes__undated {
+    padding: 12px 16px;
+    border: 1px solid rgba(var(--semantic-color-info), 0.24);
+    border-radius: var(--radius-m);
+    background-color: rgba(var(--semantic-color-info), 0.08);
+
     h3 {
         margin: 0 0 8px;
         font-size: 16px;
@@ -114,6 +177,11 @@
         margin: 0;
         list-style: none;
     }
+
+    .PersonalNotes__empty {
+        margin: 0;
+        color: rgba(var(--center-channel-color-rgb), 0.76);
+    }
 }
 
 .PersonalNotes__undatedItem {
@@ -123,7 +191,6 @@
     gap: 8px;
 
     &.done .PersonalNotes__undatedTitle {
-        opacity: 0.64;
         text-decoration: line-through;
     }
 }
@@ -134,6 +201,11 @@
     background: none;
     color: inherit;
     text-align: left;
+
+    &--colored {
+        padding: 2px 6px;
+        border-radius: var(--radius-s);
+    }
 }
 
 .PersonalNotes__empty {
@@ -182,6 +254,54 @@
     flex-direction: row;
     align-items: center;
     font-weight: 400;
+}
+
+.PersonalNoteColorPalette__choices {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.PersonalNoteColorPalette .PersonalNoteColorPalette__choice {
+    min-height: 32px;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px;
+    cursor: pointer;
+    gap: 6px;
+}
+
+.PersonalNoteColorPalette:disabled {
+    opacity: 0.64;
+}
+
+.PersonalNoteColorPalette__swatch {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    border: 1px solid rgba(var(--center-channel-color-rgb), 0.24);
+    border-radius: var(--radius-full);
+    color: var(--center-channel-color);
+    place-items: center;
+
+    svg {
+        visibility: hidden;
+    }
+}
+
+.PersonalNoteColorPalette__choice input:checked + .PersonalNoteColorPalette__swatch {
+    outline: 1px solid var(--center-channel-color);
+    outline-offset: 2px;
+
+    svg {
+        visibility: visible;
+    }
+}
+
+.PersonalNoteColorPalette__choice input:focus-visible + .PersonalNoteColorPalette__swatch {
+    outline: 2px solid var(--button-bg);
+    outline-offset: 2px;
 }
 
 .PersonalNoteDialog__footer {

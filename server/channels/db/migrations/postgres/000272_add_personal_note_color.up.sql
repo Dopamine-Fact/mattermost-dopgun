@@ -1,0 +1,1 @@
+ALTER TABLE PersonalNotes ADD COLUMN IF NOT EXISTS Color varchar(7) NOT NULL DEFAULT '';
