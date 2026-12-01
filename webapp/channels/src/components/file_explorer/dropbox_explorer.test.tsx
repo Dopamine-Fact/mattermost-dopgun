@@ -36,8 +36,12 @@ describe('DropboxExplorer', () => {
     afterEach(() => jest.restoreAllMocks());
 
     it('opens folders and files with their relative paths', async () => {
-        const getLink = jest.spyOn(Client4, 'getDropboxLink').mockResolvedValue({link: 'https://dropbox.example/movie'});
-        const open = jest.spyOn(window, 'open').mockReturnValue(null);
+        let resolveLink: (value: {link: string}) => void;
+        const getLink = jest.spyOn(Client4, 'getDropboxLink').mockImplementation(() => new Promise((resolve) => {
+            resolveLink = resolve;
+        }));
+        const tab = {opener: window, location: {href: ''}, close: jest.fn()};
+        const open = jest.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
         renderDropbox();
         expect(Client4.listDropbox).toHaveBeenCalledWith('team1', 'Project');
 
@@ -46,7 +50,31 @@ describe('DropboxExplorer', () => {
 
         fireEvent.doubleClick(screen.getByRole('gridcell', {name: 'movie.mov'}));
         expect(getLink).toHaveBeenCalledWith('team1', 'Project/movie.mov');
-        await waitFor(() => expect(open).toHaveBeenCalledWith('https://dropbox.example/movie', '_blank', 'noopener'));
+        expect(open).toHaveBeenCalledWith('about:blank', '_blank');
+        expect(tab.opener).toBeNull();
+        expect(tab.location.href).toBe('');
+        resolveLink!({link: 'https://dropbox.example/movie'});
+        await waitFor(() => expect(tab.location.href).toBe('https://dropbox.example/movie'));
+    });
+
+    it('closes the opened tab if the temporary link lookup fails', async () => {
+        jest.spyOn(Client4, 'getDropboxLink').mockRejectedValue(new Error('Link expired'));
+        const close = jest.fn();
+        jest.spyOn(window, 'open').mockReturnValue({opener: window, close} as unknown as Window);
+        renderDropbox();
+        fireEvent.doubleClick(await screen.findByRole('gridcell', {name: 'movie.mov'}));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Link expired');
+        expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers a link when the browser blocks the new tab', async () => {
+        jest.spyOn(Client4, 'getDropboxLink').mockResolvedValue({link: 'https://dropbox.example/movie'});
+        jest.spyOn(window, 'open').mockReturnValue(null);
+        renderDropbox();
+        fireEvent.doubleClick(await screen.findByRole('gridcell', {name: 'movie.mov'}));
+        const open = await screen.findByRole('link', {name: 'Open'});
+        expect(open).toHaveAttribute('href', 'https://dropbox.example/movie');
+        expect(open).toHaveAttribute('rel', 'noopener noreferrer');
     });
 
     it('shows a disconnected folder without write actions', async () => {

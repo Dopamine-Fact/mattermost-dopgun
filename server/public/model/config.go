@@ -4408,6 +4408,28 @@ const (
 // Allows read access if any PermissionSysconsoleRead* is allowed
 const ConfigAccessTagAnySysConsoleRead = "*_read"
 
+type DropboxSettings struct {
+	Enable          *bool   `access:"integrations"`
+	AppKey          *string `access:"integrations"`
+	AppSecret       *string `access:"integrations"`
+	MaxUploadSizeMB *int64  `access:"integrations"`
+}
+
+func (s *DropboxSettings) SetDefaults() {
+	if s.Enable == nil {
+		s.Enable = NewPointer(false)
+	}
+	if s.AppKey == nil {
+		s.AppKey = NewPointer("")
+	}
+	if s.AppSecret == nil {
+		s.AppSecret = NewPointer("")
+	}
+	if s.MaxUploadSizeMB == nil {
+		s.MaxUploadSizeMB = NewPointer(int64(10240))
+	}
+}
+
 // Config fields support the 'access' tag with the following values corresponding to the suffix of the associated
 // PermissionSysconsole* permission Id: 'about', 'reporting', 'user_management_users',
 // 'user_management_groups', 'user_management_teams', 'user_management_channels',
@@ -4447,28 +4469,6 @@ const ConfigAccessTagAnySysConsoleRead = "*_read"
 //	    // PermissionManageSystem can always read the value.
 //	    Product bool `access:write_restrictable`
 //	}
-type DropboxSettings struct {
-	Enable          *bool   `access:"integrations"`
-	AppKey          *string `access:"integrations"`
-	AppSecret       *string `access:"integrations"`
-	MaxUploadSizeMB *int64  `access:"integrations"`
-}
-
-func (s *DropboxSettings) SetDefaults() {
-	if s.Enable == nil {
-		s.Enable = NewPointer(false)
-	}
-	if s.AppKey == nil {
-		s.AppKey = NewPointer("")
-	}
-	if s.AppSecret == nil {
-		s.AppSecret = NewPointer("")
-	}
-	if s.MaxUploadSizeMB == nil {
-		s.MaxUploadSizeMB = NewPointer(int64(10240))
-	}
-}
-
 type Config struct {
 	ServiceSettings             ServiceSettings
 	TeamSettings                TeamSettings

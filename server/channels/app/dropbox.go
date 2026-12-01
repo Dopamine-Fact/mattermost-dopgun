@@ -6,6 +6,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -78,6 +79,12 @@ type dropboxAccessToken struct {
 	expiry time.Time
 }
 
+type dropboxChunk struct {
+	offset int64
+	size   int64
+	digest [sha256.Size]byte
+}
+
 type dropboxUpload struct {
 	mu         sync.Mutex
 	connection model.DropboxConnection
@@ -86,6 +93,7 @@ type dropboxUpload struct {
 	fullPath   string
 	size       int64
 	offset     int64
+	lastChunk  dropboxChunk
 	expires    time.Time
 	finished   bool
 }
@@ -582,7 +590,7 @@ func (a *App) deleteDropboxBatch(ctx context.Context, connection *model.DropboxC
 
 func (a *App) checkDropboxUploadSize(size int64) *model.AppError {
 	if size < 0 {
-		return model.NewAppError("Dropbox", "app.dropbox.offset.app_error", nil, "", http.StatusBadRequest)
+		return dropboxUploadOffsetError()
 	}
 	maxMB := *a.Config().DropboxSettings.MaxUploadSizeMB
 	if maxMB < 0 || size > 0 && (size-1)/(1<<20) >= maxMB {
@@ -677,6 +685,10 @@ func (a *App) checkDropboxUpload(upload *dropboxUpload) *model.AppError {
 	return nil
 }
 
+func dropboxUploadOffsetError() *model.AppError {
+	return model.NewAppError("Dropbox", "app.dropbox.offset.app_error", nil, "", http.StatusBadRequest)
+}
+
 type dropboxUploadCursor struct {
 	SessionID string `json:"session_id"`
 	Offset    int64  `json:"offset"`
@@ -696,20 +708,35 @@ func (a *App) AppendDropboxUpload(rctx request.CTX, teamID, userID, uploadID str
 	if appErr := a.checkDropboxUpload(upload); appErr != nil {
 		return appErr
 	}
-	if offset != upload.offset {
-		return model.NewAppError("Dropbox", "app.dropbox.offset.app_error", nil, "", http.StatusBadRequest)
+	replay := offset != upload.offset
+	last := upload.lastChunk
+	if replay && (last.size == 0 || last.offset != offset) {
+		return dropboxUploadOffsetError()
 	}
 	limit := min(DropboxMaxChunkSize, upload.size-upload.offset)
+	if replay {
+		limit = last.size
+	}
 	data, err := io.ReadAll(io.LimitReader(chunk, limit+1))
-	if err != nil {
-		return model.NewAppError("Dropbox", "app.dropbox.offset.app_error", nil, "", http.StatusBadRequest)
+	if err != nil || len(data) == 0 {
+		return dropboxUploadOffsetError()
 	}
 	if int64(len(data)) > limit {
+		if replay {
+			return dropboxUploadOffsetError()
+		}
 		return model.NewAppError("Dropbox", "app.dropbox.too_large.app_error", nil, "", http.StatusRequestEntityTooLarge)
 	}
-	if len(data) == 0 {
-		return model.NewAppError("Dropbox", "app.dropbox.offset.app_error", nil, "", http.StatusBadRequest)
+	received := dropboxChunk{offset: offset, size: int64(len(data)), digest: sha256.Sum256(data)}
+	if last.size != 0 && last.offset == offset && received != last {
+		return dropboxUploadOffsetError()
 	}
+	if replay {
+		// The previous append succeeded but its acknowledgement may have been lost.
+		return nil
+	}
+	// Remember attempted bytes even if Dropbox's acknowledgement fails to arrive.
+	upload.lastChunk = received
 	arg := dropboxUploadCursorArg{Cursor: dropboxUploadCursor{SessionID: upload.sessionID, Offset: offset}}
 	if appErr := a.callDropbox(rctx.Context(), &upload.connection, "upload_session/append_v2", arg, data, nil); appErr != nil {
 		return appErr
@@ -732,7 +759,7 @@ func (a *App) FinishDropboxUpload(rctx request.CTX, teamID, userID, uploadID str
 		return nil, appErr
 	}
 	if upload.offset != upload.size {
-		return nil, model.NewAppError("Dropbox", "app.dropbox.offset.app_error", nil, "", http.StatusBadRequest)
+		return nil, dropboxUploadOffsetError()
 	}
 	arg := map[string]any{
 		"cursor": dropboxUploadCursor{SessionID: upload.sessionID, Offset: upload.offset},

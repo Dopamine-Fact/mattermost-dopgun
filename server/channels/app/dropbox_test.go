@@ -253,7 +253,9 @@ func TestDropboxConnectionStorage(t *testing.T) {
 	}
 	th := Setup(t).InitBasic(t)
 	teamID := th.BasicTeam.Id
-	connection := &model.DropboxConnection{TeamId: teamID, RefreshToken: "test-refresh", AccountName: "Test"}
+	// A valid nested Dropbox path plus connection metadata can exceed 1024 characters.
+	root := strings.Repeat("/"+strings.Repeat("x", 250), 4)
+	connection := &model.DropboxConnection{TeamId: teamID, RefreshToken: "test-refresh", AccountName: "Test", RootPath: root}
 	require.Nil(t, th.App.SaveDropboxConnection(connection))
 	t.Cleanup(func() { th.App.DeleteDropboxConnection(teamID) })
 	saved, appErr := th.App.GetDropboxConnection(teamID)
@@ -428,4 +430,66 @@ func TestCompleteDropboxOAuthBadState(t *testing.T) {
 	expired.CreateAt -= int64(11 * time.Minute / time.Millisecond)
 	require.NoError(t, th.Store.Token().Save(expired))
 	check(ctx, expired.Token)
+}
+
+func TestDropboxUploadChunkRetries(t *testing.T) {
+	for _, upstreamResponseLost := range []bool{false, true} {
+		name := "Mattermost response lost"
+		if upstreamResponseLost {
+			name = "Dropbox response lost"
+		}
+		t.Run(name, func(t *testing.T) {
+			appends := 0
+			serveTestDropbox(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/oauth2/token":
+					writeDropboxTestToken(w)
+				case "/2/files/upload_session/start":
+					io.WriteString(w, `{"session_id":"session"}`)
+				case "/2/files/upload_session/append_v2":
+					data, err := io.ReadAll(r.Body)
+					assert.NoError(t, err)
+					assert.Equal(t, "ab", string(data))
+					appends++
+					if upstreamResponseLost {
+						if appends == 1 {
+							w.WriteHeader(http.StatusServiceUnavailable)
+							return
+						}
+						w.WriteHeader(http.StatusConflict)
+						io.WriteString(w, `{"error":{".tag":"incorrect_offset","correct_offset":2}}`)
+					}
+				case "/2/files/upload_session/finish":
+					io.WriteString(w, `{".tag":"file","name":"clip","path_display":"/clip","size":2}`)
+				default:
+					t.Errorf("unexpected endpoint %s", r.URL.Path)
+					w.WriteHeader(http.StatusNotFound)
+				}
+			})
+			app, ctx := testDropboxApp(t, model.DropboxConnection{})
+			id, appErr := app.StartDropboxUpload(ctx, dropboxTestTeamID, "user", "", "clip", 2)
+			require.Nil(t, appErr)
+			appendChunk := func(data string) *model.AppError {
+				return app.AppendDropboxUpload(ctx, dropboxTestTeamID, "user", id, 0, strings.NewReader(data))
+			}
+			first := appendChunk("ab")
+			if upstreamResponseLost {
+				require.NotNil(t, first)
+			} else {
+				require.Nil(t, first)
+			}
+			mismatch := appendChunk("xy")
+			require.NotNil(t, mismatch)
+			require.Equal(t, http.StatusBadRequest, mismatch.StatusCode)
+			require.Nil(t, appendChunk("ab"))
+			entry, appErr := app.FinishDropboxUpload(ctx, dropboxTestTeamID, "user", id)
+			require.Nil(t, appErr)
+			require.EqualValues(t, 2, entry.Size)
+			if upstreamResponseLost {
+				require.Equal(t, 2, appends)
+			} else {
+				require.Equal(t, 1, appends)
+			}
+		})
+	}
 }

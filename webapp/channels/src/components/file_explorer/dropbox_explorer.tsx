@@ -17,6 +17,7 @@ import {Client4} from 'mattermost-redux/client';
 import {isCurrentUserSystemAdmin} from 'mattermost-redux/selectors/entities/users';
 
 import ConfirmModal from 'components/confirm_modal';
+import ExternalLink from 'components/external_link';
 
 import {fileSizeToString} from 'utils/utils';
 
@@ -72,6 +73,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
     const [menu, setMenu] = useState<Menu>();
     const [deletePaths, setDeletePaths] = useState<string[]>();
     const [actionError, setActionError] = useState<string>();
+    const [fileLink, setFileLink] = useState<{key: string; href: string; name: string}>();
     const filesInput = useRef<HTMLInputElement>(null);
     const folderInput = useRef<HTMLInputElement>(null);
     const reload = useCallback(() => setRevision((value) => value + 1), []);
@@ -129,6 +131,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
         setRenamingKey(undefined);
         setDeletePaths(undefined);
         setActionError(undefined);
+        setFileLink(undefined);
     }, [clear, key]);
 
     const labels = {
@@ -156,12 +159,28 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
     function openEntry(entry: ExplorerEntry) {
         if (entry.to) {
             history.push(entry.to);
-        } else {
-            run(async () => {
-                const {link} = await Client4.getDropboxLink(teamId, entry.key);
-                window.open(link, '_blank', 'noopener');
-            }, false);
+            return;
         }
+
+        // Reserve the tab while the browser still considers this a user action.
+        setFileLink(undefined);
+        const tab = window.open('about:blank', '_blank');
+        if (tab) {
+            tab.opener = null;
+        }
+        run(async () => {
+            try {
+                const {link} = await Client4.getDropboxLink(teamId, entry.key);
+                if (tab) {
+                    tab.location.href = link;
+                } else {
+                    setFileLink({key, href: link, name: entry.name});
+                }
+            } catch (error) {
+                tab?.close();
+                throw error;
+            }
+        }, false);
     }
 
     function createFolder() {
@@ -256,16 +275,16 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
                     defaultMessage='Could not load Dropbox files.'
                 />
                 <div>
-                    <button
-                        type='button'
-                        className='btn btn-link'
+                    <Button
+                        size='small'
+                        emphasis='link'
                         onClick={reload}
                     >
                         <FormattedMessage
                             id='file_explorer.dropbox.retry'
                             defaultMessage='Retry'
                         />
-                    </button>
+                    </Button>
                 </div>
             </>
         );
@@ -306,6 +325,23 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
                     role='alert'
                 >
                     {actionError}
+                </div>
+            )}
+            {fileLink?.key === key && (
+                <div className='FileExplorer__message'>
+                    <span>{fileLink.name}</span>
+                    <Button
+                        asChild={true}
+                        size='small'
+                        emphasis='link'
+                    >
+                        <ExternalLink
+                            href={fileLink.href}
+                            location='file_explorer'
+                        >
+                            {labels.open}
+                        </ExternalLink>
+                    </Button>
                 </div>
             )}
             <div className='FileExplorer__body'>

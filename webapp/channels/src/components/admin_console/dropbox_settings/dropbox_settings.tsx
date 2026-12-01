@@ -5,6 +5,7 @@ import React, {useEffect, useState} from 'react';
 import {FormattedMessage, useIntl} from 'react-intl';
 import {useLocation} from 'react-router-dom';
 
+import {Button} from '@mattermost/compass-ui/components/button';
 import type {DropboxConnectionStatus} from '@mattermost/types/drive';
 
 import {Client4} from 'mattermost-redux/client';
@@ -218,32 +219,36 @@ export default function DropboxSettings({config, disabled}: Props) {
                                         </td>
                                         <td>
                                             {canConnect && !busy && (
-                                                <a
-                                                    className='btn btn-link'
-                                                    href={Client4.getDropboxConnectUrl(id)}
+                                                <Button
+                                                    asChild={true}
+                                                    size='small'
+                                                    emphasis='link'
                                                 >
-                                                    {status.connected ? (
-                                                        <FormattedMessage
-                                                            id='admin.dropbox.reconnect'
-                                                            defaultMessage='Reconnect'
-                                                        />
-                                                    ) : (
-                                                        <FormattedMessage
-                                                            id='admin.dropbox.connect'
-                                                            defaultMessage='Connect'
-                                                        />
-                                                    )}
-                                                </a>
+                                                    <a href={Client4.getDropboxConnectUrl(id)}>
+                                                        {status.connected ? (
+                                                            <FormattedMessage
+                                                                id='admin.dropbox.reconnect'
+                                                                defaultMessage='Reconnect'
+                                                            />
+                                                        ) : (
+                                                            <FormattedMessage
+                                                                id='admin.dropbox.connect'
+                                                                defaultMessage='Connect'
+                                                            />
+                                                        )}
+                                                    </a>
+                                                </Button>
                                             )}
                                             {status.connected && (
-                                                <button
+                                                <Button
                                                     type='button'
-                                                    className='btn btn-link'
+                                                    size='small'
+                                                    emphasis='link'
                                                     disabled={busy}
                                                     onClick={() => setDisconnect(status)}
                                                 >
                                                     {disconnectText}
-                                                </button>
+                                                </Button>
                                             )}
                                         </td>
                                     </tr>
