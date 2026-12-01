@@ -105,6 +105,33 @@
     .PersonalNote--done .PersonalNote__title {
         text-decoration: line-through;
     }
+
+    // Day-grid cells (month view, all-day row) grow with the note: long titles wrap inside the cell
+    // instead of running into the next day. Timed week-view events keep the single-line ellipsis.
+    .fc .fc-daygrid-event {
+        white-space: normal;
+    }
+
+    .fc-daygrid-event .PersonalNote__event {
+        display: flex;
+        overflow: visible;
+        align-items: flex-start;
+        white-space: normal;
+
+        > svg,
+        .PersonalNote__time,
+        .PersonalNote__owner {
+            flex-shrink: 0;
+        }
+    }
+
+    .fc-daygrid-event .PersonalNote__title {
+        overflow: visible;
+        min-width: 0;
+        flex: 1 1 0;
+        overflow-wrap: anywhere;
+        text-overflow: clip;
+    }
 }
 
 .PersonalNotes__header {
