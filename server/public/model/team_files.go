@@ -16,6 +16,7 @@ const (
 	TeamFilesKindLibrary    = "library"    // a real folder; its subfolders also list the files of tasks reflected into them
 	TeamFilesKindProjects   = "projects"   // a real folder; its subfolders can be shared with other teams
 	TeamFilesKindProduction = "production" // virtual: the team's episode channels
+	TeamFilesKindDropbox    = "dropbox"    // virtual: the team's connected Dropbox
 	TeamFilesKindChannels   = "channels"   // virtual: the viewer's channels in the team
 )
 
@@ -40,7 +41,7 @@ type TeamFilesFolder struct {
 }
 
 func (f *TeamFilesFolder) IsVirtual() bool {
-	return f.Kind == TeamFilesKindProduction || f.Kind == TeamFilesKindChannels
+	return f.Kind == TeamFilesKindProduction || f.Kind == TeamFilesKindChannels || f.Kind == TeamFilesKindDropbox
 }
 
 // TeamFilesLayout is what the Files page shows at the team root for one viewer.
@@ -100,7 +101,7 @@ func ParseTeamFilesTemplate(text string) ([]*TeamFilesFolder, *AppError) {
 				return invalid("kind and access are for top folders only")
 			}
 			switch f.Kind {
-			case TeamFilesKindFolder, TeamFilesKindLibrary, TeamFilesKindProjects, TeamFilesKindProduction, TeamFilesKindChannels:
+			case TeamFilesKindFolder, TeamFilesKindLibrary, TeamFilesKindProjects, TeamFilesKindProduction, TeamFilesKindChannels, TeamFilesKindDropbox:
 			default:
 				return invalid("kind")
 			}

@@ -2709,7 +2709,7 @@ type TeamSettings struct {
 	RestrictDirectMessage           *string `access:"site_users_and_teams"`
 	EnableLastActiveTime            *bool   `access:"site_users_and_teams"`
 	// In seconds.
-	UserStatusAwayTimeout               *int64   `access:"site_users_and_teams"`
+	UserStatusAwayTimeout *int64 `access:"site_users_and_teams"`
 	// Workday hours as "HH:MM" wall-clock times; breaks count inside them, overtime after WorkdayEnd.
 	WorkdayStart                        *string  `access:"site_users_and_teams"`
 	WorkdayEnd                          *string  `access:"site_users_and_teams"`
@@ -4269,11 +4269,11 @@ type BackupSettings struct {
 	Enable                  *bool   `access:"environment_file_storage"`
 	DailyRunTime            *string `access:"environment_file_storage"`
 	RetentionDays           *int    `access:"environment_file_storage"`
-	AmazonS3Bucket          *string `access:"environment_file_storage"` // telemetry: none
-	AmazonS3PathPrefix      *string `access:"environment_file_storage"` // telemetry: none
-	AmazonS3Region          *string `access:"environment_file_storage"` // telemetry: none
-	AmazonS3Endpoint        *string `access:"environment_file_storage"` // telemetry: none
-	AmazonS3AccessKeyId     *string `access:"environment_file_storage"` // telemetry: none
+	AmazonS3Bucket          *string `access:"environment_file_storage"`                    // telemetry: none
+	AmazonS3PathPrefix      *string `access:"environment_file_storage"`                    // telemetry: none
+	AmazonS3Region          *string `access:"environment_file_storage"`                    // telemetry: none
+	AmazonS3Endpoint        *string `access:"environment_file_storage"`                    // telemetry: none
+	AmazonS3AccessKeyId     *string `access:"environment_file_storage"`                    // telemetry: none
 	AmazonS3SecretAccessKey *string `access:"environment_file_storage,write_restrictable"` // telemetry: none
 	AmazonS3SSL             *bool   `access:"environment_file_storage"`
 	AmazonS3SSE             *bool   `access:"environment_file_storage"`
@@ -4447,6 +4447,28 @@ const ConfigAccessTagAnySysConsoleRead = "*_read"
 //	    // PermissionManageSystem can always read the value.
 //	    Product bool `access:write_restrictable`
 //	}
+type DropboxSettings struct {
+	Enable          *bool   `access:"integrations"`
+	AppKey          *string `access:"integrations"`
+	AppSecret       *string `access:"integrations"`
+	MaxUploadSizeMB *int64  `access:"integrations"`
+}
+
+func (s *DropboxSettings) SetDefaults() {
+	if s.Enable == nil {
+		s.Enable = NewPointer(false)
+	}
+	if s.AppKey == nil {
+		s.AppKey = NewPointer("")
+	}
+	if s.AppSecret == nil {
+		s.AppSecret = NewPointer("")
+	}
+	if s.MaxUploadSizeMB == nil {
+		s.MaxUploadSizeMB = NewPointer(int64(10240))
+	}
+}
+
 type Config struct {
 	ServiceSettings             ServiceSettings
 	TeamSettings                TeamSettings
@@ -4492,6 +4514,7 @@ type Config struct {
 	ExportSettings              ExportSettings
 	BackupSettings              BackupSettings
 	WranglerSettings            WranglerSettings
+	DropboxSettings             DropboxSettings
 	ConnectedWorkspacesSettings ConnectedWorkspacesSettings
 	AccessControlSettings       AccessControlSettings
 	ContentFlaggingSettings     ContentFlaggingSettings
@@ -4615,6 +4638,7 @@ func (o *Config) SetDefaults() {
 	o.ExportSettings.SetDefaults()
 	o.BackupSettings.SetDefaults()
 	o.WranglerSettings.SetDefaults()
+	o.DropboxSettings.SetDefaults()
 	o.ConnectedWorkspacesSettings.SetDefaults(isUpdate, o.ExperimentalSettings)
 	o.AccessControlSettings.SetDefaults()
 	o.ContentFlaggingSettings.SetDefaults()
@@ -5813,6 +5837,9 @@ func (o *Config) Sanitize(pluginManifests []*Manifest, opts *SanitizeOptions) {
 			return sanitized
 		}
 		return FakeSetting
+	}
+	if o.DropboxSettings.AppSecret != nil && *o.DropboxSettings.AppSecret != "" {
+		*o.DropboxSettings.AppSecret = FakeSetting
 	}
 	if o.LdapSettings.BindPassword != nil && *o.LdapSettings.BindPassword != "" {
 		*o.LdapSettings.BindPassword = FakeSetting
