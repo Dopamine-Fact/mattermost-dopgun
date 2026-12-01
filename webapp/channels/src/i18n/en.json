@@ -13815,30 +13815,6 @@
     "defaultMessage": "Contact sales",
     "description": "Button on Workspace Optimization dashboard check items that opens a contact-sales flow for a license upgrade."
   },
-  "admin.reporting.workspace_optimization.data_privacy.description": {
-    "defaultMessage": "Get better insight and control over your data.",
-    "description": "Description of the Data privacy section on the admin console Workspace Optimization dashboard."
-  },
-  "admin.reporting.workspace_optimization.data_privacy.descriptionOk": {
-    "defaultMessage": "You've enabled data retention and compliance features!",
-    "description": "Success-state description for the data privacy check on the Workspace Optimization dashboard in the System Console."
-  },
-  "admin.reporting.workspace_optimization.data_privacy.retention.cta": {
-    "defaultMessage": "Try data retention",
-    "description": "Button on the data retention check; leads to trying the Data Retention feature. 'Try' is a verb."
-  },
-  "admin.reporting.workspace_optimization.data_privacy.retention.description": {
-    "defaultMessage": "Organizations in highly regulated industries require more control and insight with their data. We recommend enabling Data Retention and Compliance features.",
-    "description": "Description of the Workspace Optimization check recommending Data Retention and Compliance features for regulated organizations."
-  },
-  "admin.reporting.workspace_optimization.data_privacy.retention.title": {
-    "defaultMessage": "Become more data aware",
-    "description": "Title of the Workspace Optimization check recommending data retention/compliance features."
-  },
-  "admin.reporting.workspace_optimization.data_privacy.title": {
-    "defaultMessage": "Data privacy",
-    "description": "Section title on the admin console Workspace Optimization dashboard grouping data retention/compliance checks."
-  },
   "admin.reporting.workspace_optimization.ease_of_management.description": {
     "defaultMessage": "Make it easier to manage your Dopaminefact workspace.",
     "description": "Description of the 'Ease of management' section on the admin console Workspace Optimization dashboard."
