@@ -168,3 +168,10 @@ func TestDropboxConfigAuditMasksAppSecret(t *testing.T) {
 	require.Contains(t, string(data), "DropboxSettings.AppSecret")
 	require.NotContains(t, string(data), "test-secret")
 }
+
+func TestDropboxConsoleURL(t *testing.T) {
+	query := url.Values{"connected": {"team1"}}
+	// A SiteURL without a path gives subpath "/"; "//admin_console" would be read as a host.
+	assert.Equal(t, "/admin_console/integrations/dropbox?connected=team1", dropboxConsoleURL("/", query))
+	assert.Equal(t, "/mm/admin_console/integrations/dropbox?connected=team1", dropboxConsoleURL("/mm", query))
+}

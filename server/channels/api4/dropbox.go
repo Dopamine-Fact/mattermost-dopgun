@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 
@@ -291,7 +292,12 @@ func completeDropboxOAuth(c *Context, w http.ResponseWriter, r *http.Request) {
 	subpath, _ := utils.GetSubpathFromConfig(c.App.Config())
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	http.Redirect(w, r, subpath+"/admin_console/integrations/dropbox?"+result.Encode(), http.StatusFound)
+	http.Redirect(w, r, dropboxConsoleURL(subpath, result), http.StatusFound)
+}
+
+// dropboxConsoleURL joins with path.Join: subpath is "/" without one, and "//admin_console" would name a host.
+func dropboxConsoleURL(subpath string, query url.Values) string {
+	return path.Join(subpath, "admin_console/integrations/dropbox") + "?" + query.Encode()
 }
 
 func setDropboxRootPath(c *Context, w http.ResponseWriter, r *http.Request) {
