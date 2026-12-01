@@ -537,3 +537,5 @@ channels/db/migrations/postgres/000270_create_task_stages.down.sql
 channels/db/migrations/postgres/000270_create_task_stages.up.sql
 channels/db/migrations/postgres/000271_department_stages_view.down.sql
 channels/db/migrations/postgres/000271_department_stages_view.up.sql
+channels/db/migrations/postgres/000273_systems_value_text.down.sql
+channels/db/migrations/postgres/000273_systems_value_text.up.sql

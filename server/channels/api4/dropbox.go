@@ -207,17 +207,12 @@ func appendDropboxUpload(c *Context, w http.ResponseWriter, r *http.Request) {
 		c.SetInvalidURLParam("offset")
 		return
 	}
-	id := mux.Vars(r)["upload_id"]
-	userID := c.AppContext.Session().UserId
-	audit := c.MakeAuditRecord(model.AuditEventAppendDropboxUpload, model.AuditStatusFail)
-	defer logDropboxWrite(c, audit, c.Params.TeamId, c.App.DropboxUploadPath(c.Params.TeamId, userID, id))
-
+	// Chunks are not audited one by one (a 10 GB file is ~1300 chunks); start and finish are.
 	// Allow one byte past the limit so the app can distinguish oversize from a short read.
 	chunk := http.MaxBytesReader(w, r.Body, app.DropboxMaxChunkSize+1)
-	if c.Err = c.App.AppendDropboxUpload(c.AppContext, c.Params.TeamId, userID, id, offset, chunk); c.Err != nil {
+	if c.Err = c.App.AppendDropboxUpload(c.AppContext, c.Params.TeamId, c.AppContext.Session().UserId, mux.Vars(r)["upload_id"], offset, chunk); c.Err != nil {
 		return
 	}
-	audit.Success()
 	ReturnStatusOK(w)
 }
 

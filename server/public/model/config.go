@@ -4409,10 +4409,10 @@ const (
 const ConfigAccessTagAnySysConsoleRead = "*_read"
 
 type DropboxSettings struct {
-	Enable          *bool   `access:"integrations"`
-	AppKey          *string `access:"integrations"`
-	AppSecret       *string `access:"integrations"`
-	MaxUploadSizeMB *int64  `access:"integrations"`
+	Enable          *bool   `access:"integrations_integration_management"`
+	AppKey          *string `access:"integrations_integration_management"`
+	AppSecret       *string `access:"integrations_integration_management"`
+	MaxUploadSizeMB *int64  `access:"integrations_integration_management"`
 }
 
 func (s *DropboxSettings) SetDefaults() {

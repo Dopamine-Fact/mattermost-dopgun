@@ -438,7 +438,6 @@ const (
 	AuditEventRenameDropboxItem    = "renameDropboxItem"
 	AuditEventDeleteDropboxItems   = "deleteDropboxItems"
 	AuditEventStartDropboxUpload   = "startDropboxUpload"
-	AuditEventAppendDropboxUpload  = "appendDropboxUpload"
 	AuditEventFinishDropboxUpload  = "finishDropboxUpload"
 	AuditEventStartDropboxOAuth    = "startDropboxOAuth"
 	AuditEventCompleteDropboxOAuth = "completeDropboxOAuth"
