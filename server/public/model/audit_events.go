@@ -443,6 +443,7 @@ const (
 	AuditEventCompleteDropboxOAuth = "completeDropboxOAuth"
 	AuditEventSetDropboxRootPath   = "setDropboxRootPath"
 	AuditEventDisconnectDropbox    = "disconnectDropbox"
+	AuditEventImportDropboxFile    = "importDropboxFile"
 
 	AuditEventCreateDriveItem     = "createDriveItem"     // create a folder or add an upload to a channel drive
 	AuditEventPatchDriveItem      = "patchDriveItem"      // rename a channel drive item

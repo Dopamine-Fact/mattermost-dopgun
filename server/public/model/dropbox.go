@@ -35,6 +35,17 @@ type DropboxEntry struct {
 	ModifiedAt int64  `json:"modified_at"`
 }
 
+// DropboxImport is a Dropbox file being copied into the team's Files; FileInfo is set once it is there.
+type DropboxImport struct {
+	Id        string    `json:"id"`
+	Path      string    `json:"path"`
+	Size      int64     `json:"size"`
+	Copied    int64     `json:"copied"`
+	Done      bool      `json:"done"`
+	DrivePath string    `json:"drive_path"`
+	FileInfo  *FileInfo `json:"file_info,omitempty"`
+}
+
 type DropboxListing struct {
 	Entries []*DropboxEntry `json:"entries"`
 	Path    string          `json:"path"`

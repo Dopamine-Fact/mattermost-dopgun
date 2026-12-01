@@ -8846,6 +8846,16 @@
     "description": "Returned by Dropbox routes when the system integration is turned off."
   },
   {
+    "id": "app.dropbox.import_forbidden.app_error",
+    "translation": "You cannot save a copy of this Dropbox file to the team's Files.",
+    "description": "Returned when a member opens or downloads a Dropbox file but no Files folder they may write can hold its copy."
+  },
+  {
+    "id": "app.dropbox.import_not_found.app_error",
+    "translation": "The Dropbox file copy was not found.",
+    "description": "Returned when the app polls a Dropbox file copy that expired or belongs to another team or user."
+  },
+  {
     "id": "app.dropbox.not_connected.app_error",
     "translation": "Dropbox is not connected for this team.",
     "description": "Returned when the team has no connection or the connected account has revoked access."

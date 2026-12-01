@@ -2355,6 +2355,14 @@
     "translation": "Seçim 200 MB'tan büyük. Aynı anda daha az dosya indirin."
   },
   {
+    "id": "app.dropbox.import_forbidden.app_error",
+    "translation": "Bu Dropbox dosyasının bir kopyası takımın Dosyalar'ına kaydedilemiyor."
+  },
+  {
+    "id": "app.dropbox.import_not_found.app_error",
+    "translation": "Dropbox dosya kopyası bulunamadı."
+  },
+  {
     "id": "app.export.export_write_line.io_writer.error",
     "translation": "Dışa aktarma verileri yazılırken bir sorun çıktı."
   },

@@ -25035,6 +25035,10 @@
     "defaultMessage": "Could not complete the Dropbox action.",
     "description": ""
   },
+  "file_explorer.dropbox.copying": {
+    "defaultMessage": "Preparing {name}… {percent}%",
+    "description": "Status in the Dropbox folder of the Files page while a Dropbox file is copied into the team's Files before it opens or downloads; name is the file name, percent how much is copied."
+  },
   "file_explorer.dropbox.deleteMessage": {
     "defaultMessage": "{count, plural, one {This item} other {These # items}} will be deleted from Dropbox.",
     "description": ""
@@ -25054,6 +25058,10 @@
   "file_explorer.dropbox.retry": {
     "defaultMessage": "Retry",
     "description": ""
+  },
+  "file_explorer.dropbox.savedTo": {
+    "defaultMessage": "A copy is in Files: {path}",
+    "description": "Status in the Dropbox folder of the Files page after a Dropbox file was opened or downloaded; path is the team Files folder (e.g. 05_PROJECTS/Film) now holding its copy."
   },
   "file_explorer.dropbox.settings": {
     "defaultMessage": "Open Dropbox settings",

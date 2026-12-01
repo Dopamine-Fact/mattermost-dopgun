@@ -51,6 +51,17 @@ func TestDropboxTeamAndAdminRoutes(t *testing.T) {
 			io.WriteString(w, `{"entries":[{".tag":"folder","name":"Shots","path_display":"/Team/Shots"}]}`)
 		case "/2/files/upload_session/start":
 			io.WriteString(w, `{"session_id":"session"}`)
+		case "/2/files/get_thumbnail_v2":
+			var arg struct {
+				Resource struct {
+					Path string `json:"path"`
+				} `json:"resource"`
+				Size string `json:"size"`
+			}
+			assert.NoError(t, json.Unmarshal([]byte(r.Header.Get("Dropbox-API-Arg")), &arg))
+			assert.Equal(t, "/Team/Shots/a.png", arg.Resource.Path)
+			assert.Equal(t, "w1024h768", arg.Size)
+			io.WriteString(w, "jpeg")
 		default:
 			t.Errorf("unexpected endpoint %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -109,6 +120,35 @@ func TestDropboxTeamAndAdminRoutes(t *testing.T) {
 		require.NoError(t, json.NewDecoder(res.Body).Decode(&start))
 		require.True(t, model.IsValidId(start["upload_id"]))
 		res, err = th.Client.DoAPIPost(ctx, teamRoute+"/uploads/"+start["upload_id"]+"/finish", "")
+		require.Error(t, err)
+		require.Equal(t, http.StatusNotFound, res.StatusCode)
+	})
+
+	t.Run("thumbnails are proxied as images", func(t *testing.T) {
+		res, err := th.Client.DoAPIGet(ctx, teamRoute+"/thumbnail?path=Shots%2Fa.png&size=w1024h768", "")
+		require.NoError(t, err)
+		defer res.Body.Close()
+		require.Equal(t, "image/jpeg", res.Header.Get("Content-Type"))
+		body, err := io.ReadAll(res.Body)
+		require.NoError(t, err)
+		require.Equal(t, "jpeg", string(body))
+
+		res, err = th.Client.DoAPIGet(ctx, teamRoute+"/thumbnail?path=..%2Fa.png", "")
+		require.Error(t, err)
+		require.Equal(t, http.StatusBadRequest, res.StatusCode)
+		res, err = th.Client.DoAPIGet(ctx, otherRoute+"/thumbnail?path=Shots%2Fa.png", "")
+		require.Error(t, err)
+		require.Equal(t, http.StatusForbidden, res.StatusCode)
+	})
+
+	t.Run("imports need the team files and their own id", func(t *testing.T) {
+		res, err := th.Client.DoAPIPost(ctx, teamRoute+"/imports", `{"path":"Shots/a.png"}`)
+		require.Error(t, err)
+		require.Equal(t, http.StatusForbidden, res.StatusCode, "a team without its Files template has nowhere to put the copy")
+		res, err = th.Client.DoAPIPost(ctx, teamRoute+"/imports", `{"path":"../a.png"}`)
+		require.Error(t, err)
+		require.Equal(t, http.StatusBadRequest, res.StatusCode)
+		res, err = th.Client.DoAPIGet(ctx, teamRoute+"/imports/"+model.NewId(), "")
 		require.Error(t, err)
 		require.Equal(t, http.StatusNotFound, res.StatusCode)
 	})

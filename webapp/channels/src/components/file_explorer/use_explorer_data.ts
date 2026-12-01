@@ -39,6 +39,10 @@ export type ExplorerEntry = {
 
     /** Where a virtual entry (a team template folder or page, a shared folder) leads. */
     to?: string;
+
+    /** Images of a file kept elsewhere (a Dropbox thumbnail), for the icon view and the preview pane. */
+    thumbnailUrl?: string;
+    previewUrl?: string;
     readOnly: boolean;
     canModify: boolean;
 };

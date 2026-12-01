@@ -4,12 +4,20 @@
 import React from 'react';
 
 import type {DropboxListing} from '@mattermost/types/drive';
+import type {FileInfo} from '@mattermost/types/files';
 
 import {Client4} from 'mattermost-redux/client';
 
+import {openModal} from 'actions/views/modals';
+
 import {fireEvent, renderWithContext, screen, waitFor, within} from 'tests/react_testing_utils';
+import {ModalIdentifiers} from 'utils/constants';
 
 import DropboxExplorer from './dropbox_explorer';
+
+jest.mock('actions/views/modals', () => ({
+    openModal: jest.fn(() => ({type: 'MOCK_OPEN_MODAL'})),
+}));
 
 const listing: DropboxListing = {
     path: 'Project',
@@ -33,15 +41,15 @@ describe('DropboxExplorer', () => {
         jest.spyOn(Client4, 'listDropbox').mockResolvedValue(listing);
     });
 
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => {
+        jest.restoreAllMocks();
+        jest.mocked(openModal).mockClear();
+    });
 
-    it('opens folders and files with their relative paths', async () => {
-        let resolveLink: (value: {link: string}) => void;
-        const getLink = jest.spyOn(Client4, 'getDropboxLink').mockImplementation(() => new Promise((resolve) => {
-            resolveLink = resolve;
-        }));
-        const tab = {opener: window, location: {href: ''}, close: jest.fn()};
-        const open = jest.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    it('opens folders by path and files in the in-app preview, never in a new tab', async () => {
+        const info = {id: 'file1', name: 'movie.mov', extension: 'mov', channel_id: 'files1'} as FileInfo;
+        const copy = jest.spyOn(Client4, 'importDropboxFile').mockResolvedValue({id: '', path: 'Project/movie.mov', size: 2048, copied: 2048, done: true, drive_path: '05_PROJECTS/Project', file_info: info});
+        const open = jest.spyOn(window, 'open');
         renderDropbox();
         expect(Client4.listDropbox).toHaveBeenCalledWith('team1', 'Project');
 
@@ -49,32 +57,61 @@ describe('DropboxExplorer', () => {
         expect((global as unknown as {historyMock: {push: jest.Mock}}).historyMock.push).toHaveBeenCalledWith('/team/files/~dropbox/Project/Shots');
 
         fireEvent.doubleClick(screen.getByRole('gridcell', {name: 'movie.mov'}));
-        expect(getLink).toHaveBeenCalledWith('team1', 'Project/movie.mov');
-        expect(open).toHaveBeenCalledWith('about:blank', '_blank');
-        expect(tab.opener).toBeNull();
-        expect(tab.location.href).toBe('');
-        resolveLink!({link: 'https://dropbox.example/movie'});
-        await waitFor(() => expect(tab.location.href).toBe('https://dropbox.example/movie'));
+        expect(copy).toHaveBeenCalledWith('team1', 'Project/movie.mov');
+        await waitFor(() => expect(openModal).toHaveBeenCalledWith(expect.objectContaining({
+            modalId: ModalIdentifiers.FILE_PREVIEW_MODAL,
+            dialogProps: expect.objectContaining({fileInfos: [info], startIndex: 0}),
+        })));
+        expect(open).not.toHaveBeenCalled();
+        expect(screen.getByText('A copy is in Files: 05_PROJECTS/Project')).toBeInTheDocument();
     });
 
-    it('closes the opened tab if the temporary link lookup fails', async () => {
-        jest.spyOn(Client4, 'getDropboxLink').mockRejectedValue(new Error('Link expired'));
-        const close = jest.fn();
-        jest.spyOn(window, 'open').mockReturnValue({opener: window, close} as unknown as Window);
+    it('downloads after the copy finishes, showing its progress', async () => {
+        const info = {id: 'file1', name: 'movie.mov', extension: 'mov', channel_id: 'files1'} as FileInfo;
+        jest.spyOn(Client4, 'importDropboxFile').mockResolvedValue({id: 'copy1', path: 'Project/movie.mov', size: 2048, copied: 1024, done: false, drive_path: '05_PROJECTS/Project'});
+        const poll = jest.spyOn(Client4, 'getDropboxImport').mockResolvedValue({id: 'copy1', path: 'Project/movie.mov', size: 2048, copied: 2048, done: true, drive_path: '05_PROJECTS/Project', file_info: info});
+        const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function(this: HTMLAnchorElement) {
+            expect(this.download).toBe('movie.mov');
+            expect(this.href).toContain('/api/v4/files/file1?download=1');
+        });
+        const open = jest.spyOn(window, 'open');
         renderDropbox();
-        fireEvent.doubleClick(await screen.findByRole('gridcell', {name: 'movie.mov'}));
-        expect(await screen.findByRole('alert')).toHaveTextContent('Link expired');
-        expect(close).toHaveBeenCalledTimes(1);
+
+        fireEvent.contextMenu(await screen.findByRole('gridcell', {name: 'movie.mov'}));
+        fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', {name: 'Download'}));
+        expect(await screen.findByText('Preparing movie.mov… 50%')).toBeInTheDocument();
+        await waitFor(() => expect(click).toHaveBeenCalledTimes(1), {timeout: 3000});
+        expect(poll).toHaveBeenCalledWith('team1', 'copy1');
+        expect(open).not.toHaveBeenCalled();
+        expect(openModal).not.toHaveBeenCalled();
     });
 
-    it('offers a link when the browser blocks the new tab', async () => {
-        jest.spyOn(Client4, 'getDropboxLink').mockResolvedValue({link: 'https://dropbox.example/movie'});
-        jest.spyOn(window, 'open').mockReturnValue(null);
+    it('shows why a file could not be copied', async () => {
+        jest.spyOn(Client4, 'importDropboxFile').mockRejectedValue(new Error('No room in Files'));
         renderDropbox();
         fireEvent.doubleClick(await screen.findByRole('gridcell', {name: 'movie.mov'}));
-        const open = await screen.findByRole('link', {name: 'Open'});
-        expect(open).toHaveAttribute('href', 'https://dropbox.example/movie');
-        expect(open).toHaveAttribute('rel', 'noopener noreferrer');
+        expect(await screen.findByRole('alert')).toHaveTextContent('No room in Files');
+        expect(openModal).not.toHaveBeenCalled();
+    });
+
+    it('shows Dropbox thumbnails for images and videos only', async () => {
+        jest.mocked(Client4.listDropbox).mockResolvedValue({path: 'Project',
+            entries: [
+                ...listing.entries,
+                {name: 'still.png', path: 'Project/still.png', is_folder: false, size: 10, modified_at: 0},
+                {name: 'notes.txt', path: 'Project/notes.txt', is_folder: false, size: 10, modified_at: 0},
+            ]});
+        const {container} = renderDropbox();
+        await screen.findByRole('gridcell', {name: 'still.png'});
+        const thumbs = [...container.querySelectorAll<HTMLImageElement>('img.ExplorerItems__thumb')].map((img) => img.getAttribute('src'));
+        expect(thumbs).toEqual([
+            Client4.getDropboxThumbnailUrl('team1', 'Project/movie.mov'),
+            Client4.getDropboxThumbnailUrl('team1', 'Project/still.png'),
+        ]);
+        expect(thumbs[0]).toContain('/teams/team1/dropbox/thumbnail?path=Project%2Fmovie.mov&size=w256h256');
+
+        fireEvent.error(container.querySelector('img.ExplorerItems__thumb')!);
+        expect(container.querySelectorAll('img.ExplorerItems__thumb')).toHaveLength(1);
     });
 
     it('shows a disconnected folder without write actions', async () => {

@@ -91,6 +91,17 @@ export type DropboxListing = {
     path: string;
 };
 
+/** A Dropbox file being copied into the team's Files; file_info is set once it is there. */
+export type DropboxImport = {
+    id: string;
+    path: string;
+    size: number;
+    copied: number;
+    done: boolean;
+    drive_path: string;
+    file_info?: FileInfo;
+};
+
 export type DropboxConnectionStatus = {
     team_id: string;
     connected: boolean;
