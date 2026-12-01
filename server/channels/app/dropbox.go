@@ -42,6 +42,7 @@ var (
 )
 
 type dropboxState struct {
+	client    *http.Client
 	teams     sync.Map // team ID -> *dropboxTeamState
 	uploadsMu sync.Mutex
 	uploads   map[string]*dropboxUpload
@@ -51,6 +52,20 @@ type dropboxTeamState struct {
 	sync.Mutex
 	token        dropboxAccessToken
 	refreshToken string
+}
+
+// SetDropboxHTTPTransportForTests redirects only this server's Dropbox calls.
+func (s *Server) SetDropboxHTTPTransportForTests(transport http.RoundTripper) {
+	client := *dropboxHTTPClient
+	client.Transport = transport
+	s.dropbox.client = &client
+}
+
+func (a *App) dropboxClient() *http.Client {
+	if client := a.Srv().dropbox.client; client != nil {
+		return client
+	}
+	return dropboxHTTPClient
 }
 
 func (s *dropboxState) team(teamID string) *dropboxTeamState {
@@ -100,13 +115,18 @@ func (a *App) GetDropboxConnection(teamID string) (*model.DropboxConnection, *mo
 }
 
 func (a *App) SaveDropboxConnection(connection *model.DropboxConnection) *model.AppError {
+	team := a.Srv().dropbox.team(connection.TeamId)
+	team.Lock()
+	defer team.Unlock()
+	return a.saveDropboxConnection(connection, team)
+}
+
+// saveDropboxConnection requires the team's lock.
+func (a *App) saveDropboxConnection(connection *model.DropboxConnection, team *dropboxTeamState) *model.AppError {
 	value, err := json.Marshal(connection)
 	if err != nil {
 		return model.NewAppError("Dropbox", "app.dropbox.store.app_error", nil, "", http.StatusInternalServerError)
 	}
-	team := a.Srv().dropbox.team(connection.TeamId)
-	team.Lock()
-	defer team.Unlock()
 	if err = a.Srv().Store().System().SaveOrUpdate(&model.System{
 		Name: dropboxConnectionPrefix + connection.TeamId, Value: string(value),
 	}); err != nil {
@@ -115,6 +135,28 @@ func (a *App) SaveDropboxConnection(connection *model.DropboxConnection) *model.
 	team.token = dropboxAccessToken{}
 	team.refreshToken = ""
 	return nil
+}
+
+func (a *App) SetDropboxRootPath(teamID, path string) (*model.DropboxConnectionStatus, *model.AppError) {
+	root, ok := model.DropboxJoinPath("", path)
+	if !ok {
+		return nil, model.NewAppError("Dropbox", "app.dropbox.path.app_error", nil, "", http.StatusBadRequest)
+	}
+	team := a.Srv().dropbox.team(teamID)
+	team.Lock()
+	defer team.Unlock()
+	connection, appErr := a.GetDropboxConnection(teamID)
+	if appErr != nil {
+		return nil, appErr
+	}
+	if connection == nil {
+		return nil, dropboxNotConnected()
+	}
+	connection.RootPath = root
+	if appErr = a.saveDropboxConnection(connection, team); appErr != nil {
+		return nil, appErr
+	}
+	return connection.Status(), nil
 }
 
 func (a *App) DeleteDropboxConnection(teamID string) *model.AppError {
@@ -198,7 +240,7 @@ func (a *App) exchangeDropboxToken(ctx context.Context, form url.Values) (*dropb
 	}
 	req.SetBasicAuth(*settings.AppKey, *settings.AppSecret)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	res, err := dropboxHTTPClient.Do(req)
+	res, err := a.dropboxClient().Do(req)
 	if err != nil {
 		return nil, dropboxUnavailable()
 	}
@@ -248,7 +290,7 @@ type dropboxAPIError struct {
 
 // sendDropbox sends an RPC or a content upload. Errors never include headers or
 // response bodies, which may contain credentials or account data.
-func sendDropbox(ctx context.Context, endpoint, token string, connection *model.DropboxConnection, arg any, chunk *bytes.Reader, result any) (int, dropboxAPIError, *model.AppError) {
+func (a *App) sendDropbox(ctx context.Context, endpoint, token string, connection *model.DropboxConnection, arg any, chunk *bytes.Reader, result any) (int, dropboxAPIError, *model.AppError) {
 	var body io.Reader
 	var failure dropboxAPIError
 	contentType := "application/json"
@@ -278,7 +320,7 @@ func sendDropbox(ctx context.Context, endpoint, token string, connection *model.
 		req.Header.Set("Dropbox-API-Path-Root", dropboxHeaderJSON(map[string]string{".tag": "root", "root": connection.RootNamespaceId}))
 	}
 
-	res, err := dropboxHTTPClient.Do(req)
+	res, err := a.dropboxClient().Do(req)
 	if err != nil {
 		return 0, failure, dropboxUnavailable()
 	}
@@ -310,7 +352,7 @@ func (a *App) callDropbox(ctx context.Context, connection *model.DropboxConnecti
 			host = dropboxContentURL
 			reader = bytes.NewReader(chunk)
 		}
-		status, failure, appErr := sendDropbox(ctx, host+"/2/files/"+route, token, connection, arg, reader, result)
+		status, failure, appErr := a.sendDropbox(ctx, host+"/2/files/"+route, token, connection, arg, reader, result)
 		if appErr != nil || status == http.StatusOK {
 			return appErr
 		}
@@ -609,6 +651,14 @@ func (a *App) findDropboxUpload(teamID, userID, uploadID string) *dropboxUpload 
 	return upload
 }
 
+// DropboxUploadPath returns the path for auditing after checking upload ownership.
+func (a *App) DropboxUploadPath(teamID, userID, uploadID string) string {
+	if upload := a.findDropboxUpload(teamID, userID, uploadID); upload != nil {
+		return model.DropboxRelPath(upload.connection.RootPath, upload.fullPath)
+	}
+	return ""
+}
+
 func dropboxUploadNotFound() *model.AppError {
 	return model.NewAppError("Dropbox", "app.dropbox.upload_not_found.app_error", nil, "", http.StatusNotFound)
 }
@@ -805,7 +855,7 @@ func (a *App) CompleteDropboxOAuth(rctx request.CTX, userID, state, code string)
 			HomeNamespaceID string `json:"home_namespace_id"`
 		} `json:"root_info"`
 	}{}
-	status, _, appErr := sendDropbox(rctx.Context(), dropboxAPIURL+"/2/users/get_current_account", credentials.AccessToken, nil, json.RawMessage("null"), nil, &account)
+	status, _, appErr := a.sendDropbox(rctx.Context(), dropboxAPIURL+"/2/users/get_current_account", credentials.AccessToken, nil, json.RawMessage("null"), nil, &account)
 	if appErr != nil {
 		return data.TeamID, appErr
 	}
@@ -817,6 +867,9 @@ func (a *App) CompleteDropboxOAuth(rctx request.CTX, userID, state, code string)
 		RootNamespaceId: account.RootInfo.RootNamespaceID, HomeNamespaceId: account.RootInfo.HomeNamespaceID,
 		RefreshToken: credentials.RefreshToken, ConnectedBy: userID, ConnectedAt: model.GetMillis(),
 	}
+	team := a.Srv().dropbox.team(data.TeamID)
+	team.Lock()
+	defer team.Unlock()
 	existing, appErr := a.GetDropboxConnection(data.TeamID)
 	if appErr != nil {
 		return data.TeamID, appErr
@@ -824,5 +877,5 @@ func (a *App) CompleteDropboxOAuth(rctx request.CTX, userID, state, code string)
 	if existing != nil {
 		connection.RootPath = existing.RootPath
 	}
-	return data.TeamID, a.SaveDropboxConnection(connection)
+	return data.TeamID, a.saveDropboxConnection(connection, team)
 }

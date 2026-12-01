@@ -420,6 +420,7 @@ func Init(srv *app.Server) (*API, error) {
 	api.InitAppUsage()
 	api.InitDrive()
 	api.InitTeamFiles()
+	api.InitDropbox()
 	api.InitEpisode()
 	api.InitCustomProfileAttributes()
 	api.InitAuditLogging()
