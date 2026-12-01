@@ -57,6 +57,7 @@ import CustomTermsOfServiceSettings from './custom_terms_of_service_settings';
 import {searchableStrings as customTermsOfServiceSearchableStrings} from './custom_terms_of_service_settings/custom_terms_of_service_settings';
 import CustomURLSchemesSetting from './custom_url_schemes_setting';
 import DatabaseSettings, {searchableStrings as databaseSearchableStrings} from './database_settings';
+import DropboxSettings, {DropboxAppSecretSetting} from './dropbox_settings';
 import ElasticSearchSettings, {searchableStrings as elasticSearchSearchableStrings} from './elasticsearch_settings';
 import AutoTranslationFeatureDiscovery from './feature_discovery/features/auto_translation';
 import BurnOnReadSVG from './feature_discovery/features/images/burn_on_read_svg';
@@ -4961,6 +4962,45 @@ const AdminDefinition: AdminDefinitionType = {
         id: 'integrations',
         isHidden: it.not(it.userHasReadPermissionOnSomeResources(RESOURCE_KEYS.INTEGRATIONS)),
         subsections: {
+            dropbox: {
+                url: 'integrations/dropbox',
+                title: defineMessage({id: 'admin.dropbox.title', defaultMessage: 'Dropbox'}),
+                isHidden: it.not(it.isSystemAdmin),
+                schema: {
+                    id: 'DropboxSettings',
+                    name: defineMessage({id: 'admin.dropbox.title', defaultMessage: 'Dropbox'}),
+                    settings: [
+                        {
+                            type: 'bool',
+                            key: 'DropboxSettings.Enable',
+                            label: defineMessage({id: 'admin.dropbox.enable', defaultMessage: 'Enable Dropbox'}),
+                            help_text: defineMessage({id: 'admin.dropbox.enableHelp', defaultMessage: 'Allow teams to browse and edit connected Dropbox folders from the Files page.'}),
+                        },
+                        {
+                            type: 'text',
+                            key: 'DropboxSettings.AppKey',
+                            label: defineMessage({id: 'admin.dropbox.appKey', defaultMessage: 'App key'}),
+                        },
+                        {
+                            type: 'custom',
+                            key: 'DropboxSettings.AppSecret',
+                            label: defineMessage({id: 'admin.dropbox.appSecret', defaultMessage: 'App secret'}),
+                            component: DropboxAppSecretSetting,
+                        },
+                        {
+                            type: 'number',
+                            key: 'DropboxSettings.MaxUploadSizeMB',
+                            label: defineMessage({id: 'admin.dropbox.maxUpload', defaultMessage: 'Maximum upload size (MB)'}),
+                            help_text: defineMessage({id: 'admin.dropbox.maxUploadHelp', defaultMessage: 'The largest file members can upload to Dropbox.'}),
+                        },
+                        {
+                            type: 'custom',
+                            key: 'DropboxConnections',
+                            component: DropboxSettings,
+                        },
+                    ],
+                },
+            },
             integration_management: {
                 url: 'integrations/integration_management',
                 title: defineMessage({id: 'admin.integrations.integrationManagement', defaultMessage: 'Integration Management'}),

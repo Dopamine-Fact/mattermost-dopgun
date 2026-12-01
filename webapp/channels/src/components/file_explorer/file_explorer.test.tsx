@@ -684,6 +684,26 @@ describe('FileExplorer with a team template', () => {
         await waitFor(() => expect(cellNames()).toEqual(['01_DOCTRINE', '02_PRODUCTION', '07_CHANNELS']));
     });
 
+    test('a Dropbox template folder appears at the root and opens the Dropbox page', async () => {
+        jest.mocked(Client4.getTeamFilesLayout).mockResolvedValue({
+            ...layout,
+            folders: [...layout.folders, {name: 'DROPBOX', kind: 'dropbox'}],
+        });
+        render('/team/files');
+        fireEvent.doubleClick(await screen.findByRole('gridcell', {name: 'DROPBOX'}));
+        expect((global as unknown as {historyMock: {push: jest.Mock}}).historyMock.push).toHaveBeenCalledWith('/team/files/~dropbox');
+    });
+
+    test('the Dropbox route passes a nested Unicode folder path to the listing', async () => {
+        jest.mocked(Client4.getTeamFilesLayout).mockResolvedValue({
+            ...layout,
+            folders: [...layout.folders, {name: 'DROPBOX', kind: 'dropbox'}],
+        });
+        const list = jest.spyOn(Client4, 'listDropbox').mockResolvedValue({entries: [], path: 'Şirket/Çekim %2F'});
+        render('/team/files/~dropbox/%C5%9Eirket%2F%C3%87ekim%20~p2F');
+        await waitFor(() => expect(list).toHaveBeenCalledWith('team1', 'Şirket/Çekim %2F'));
+    });
+
     test('the production page lists the episode channels', async () => {
         render('/team/files/~production');
         await waitFor(() => expect(cellNames()).toEqual(['Town']));

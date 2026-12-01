@@ -33,6 +33,7 @@ import {ModalIdentifiers} from 'utils/constants';
 
 import {LhsItemType, LhsPage} from 'types/store/lhs';
 
+import DropboxExplorer from './dropbox_explorer';
 import {copy, cut, deleteTaskFiles, download, dragParts, paste, renameEntry, uniqueName, useClipboard} from './explorer_actions';
 import ExplorerAddressBar from './explorer_address_bar';
 import type {Crumb} from './explorer_address_bar';
@@ -55,7 +56,7 @@ import type {DropResult, DropTarget} from './use_explorer_dnd';
 import {useExplorerSelection, useRubberBand} from './use_explorer_selection';
 import {useExplorerUploads} from './use_explorer_uploads';
 import type {ExplorerUploads, UploadRequest} from './use_explorer_uploads';
-import {CHANNELS_PAGE, isTemplatePage, PRODUCTION_PAGE, SHARED_PAGE, topOfKind, useSharedFolder, useTeamFilesLayout, useTemplateNodes} from './use_team_files';
+import {CHANNELS_PAGE, DROPBOX_PAGE, isTemplatePage, PRODUCTION_PAGE, SHARED_PAGE, topOfKind, useSharedFolder, useTeamFilesLayout, useTemplateNodes} from './use_team_files';
 
 import './file_explorer.scss';
 
@@ -211,6 +212,8 @@ export const FileExplorerView = ({channelName, folderId, urlFor, embedded = fals
                     to = urlFor(PRODUCTION_PAGE);
                 } else if (f.kind === 'channels') {
                     to = urlFor(CHANNELS_PAGE);
+                } else if (f.kind === 'dropbox') {
+                    to = urlFor(DROPBOX_PAGE);
                 } else if (filesChannel && f.id) {
                     to = urlFor(filesChannel.name, f.id);
                 }
@@ -878,6 +881,18 @@ export const FileExplorerView = ({channelName, folderId, urlFor, embedded = fals
     );
 };
 
+// History decodes pathname escapes on navigation and reload. Keep literal
+// percent signs distinct from the URI escapes used for slashes and spaces.
+const encodeDropboxPath = (path: string) => encodeURIComponent(path).replace(/~/g, '~~').replace(/%25/g, '~p');
+
+function decodeDropboxPath(path: string) {
+    try {
+        return decodeURIComponent(path).replace(/~~|~p/g, (part) => (part === '~~' ? '~' : '%'));
+    } catch {
+        return path;
+    }
+}
+
 // FileExplorer is the Files page: its URL picks the channel and folder, and it marks Files in the sidebar.
 const FileExplorer = () => {
     const dispatch = useDispatch();
@@ -885,7 +900,9 @@ const FileExplorer = () => {
     const channels = useExplorerChannels();
     const {channelName, folderId = ''} = useParams<Params>();
     const baseUrl = `/${team?.name}/files`;
-    const urlFor = useCallback((name: string, folder?: string) => [baseUrl, name, folder].filter(Boolean).join('/'), [baseUrl]);
+    const urlFor = useCallback((name: string, folder?: string) => [
+        baseUrl, name, name === DROPBOX_PAGE && folder ? encodeDropboxPath(folder) : folder,
+    ].filter(Boolean).join('/'), [baseUrl]);
     const {layout, loaded} = useTeamFilesLayout(team?.files_enabled ? team.id : undefined);
     const filesChannelId = layout?.channel_id ?? '';
     const filesChannel = channels.find((c) => c.id === filesChannelId);
@@ -905,6 +922,24 @@ const FileExplorer = () => {
 
     if (team && !team.files_enabled) {
         return <Redirect to={`/${team.name}`}/>;
+    }
+    if (channelName === DROPBOX_PAGE) {
+        if (!loaded || !team) {
+            return null;
+        }
+        const top = topOfKind(layout, 'dropbox');
+        if (!top) {
+            return <Redirect to={baseUrl}/>;
+        }
+        return (
+            <DropboxExplorer
+                key={team.id}
+                teamId={team.id}
+                path={decodeDropboxPath(folderId)}
+                urlFor={urlFor}
+                top={top}
+            />
+        );
     }
     if (channelName && !isTemplatePage(channelName) && !channels.some((c) => c.name === channelName)) {
         if (!loaded || joining) {

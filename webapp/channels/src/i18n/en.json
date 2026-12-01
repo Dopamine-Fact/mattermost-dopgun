@@ -1067,6 +1067,102 @@
     "defaultMessage": "Contact sales to use",
     "description": "Button on the AD/LDAP upsell banner shown when a trial was already used; opens the contact-sales page."
   },
+  "admin.dropbox.account": {
+    "defaultMessage": "Dropbox account",
+    "description": ""
+  },
+  "admin.dropbox.actions": {
+    "defaultMessage": "Actions",
+    "description": ""
+  },
+  "admin.dropbox.appKey": {
+    "defaultMessage": "App key",
+    "description": ""
+  },
+  "admin.dropbox.appSecret": {
+    "defaultMessage": "App secret",
+    "description": ""
+  },
+  "admin.dropbox.connect": {
+    "defaultMessage": "Connect",
+    "description": ""
+  },
+  "admin.dropbox.connectError": {
+    "defaultMessage": "Could not connect Dropbox. Check your app settings and try again.",
+    "description": ""
+  },
+  "admin.dropbox.connected": {
+    "defaultMessage": "Dropbox connected successfully.",
+    "description": ""
+  },
+  "admin.dropbox.disconnect": {
+    "defaultMessage": "Disconnect",
+    "description": ""
+  },
+  "admin.dropbox.disconnectMessage": {
+    "defaultMessage": "Members of {team} will lose access to Dropbox from the Files page.",
+    "description": ""
+  },
+  "admin.dropbox.disconnectTitle": {
+    "defaultMessage": "Disconnect Dropbox?",
+    "description": ""
+  },
+  "admin.dropbox.enable": {
+    "defaultMessage": "Enable Dropbox",
+    "description": ""
+  },
+  "admin.dropbox.enableHelp": {
+    "defaultMessage": "Allow teams to browse and edit connected Dropbox folders from the Files page.",
+    "description": ""
+  },
+  "admin.dropbox.loadError": {
+    "defaultMessage": "Could not load Dropbox connections.",
+    "description": ""
+  },
+  "admin.dropbox.maxUpload": {
+    "defaultMessage": "Maximum upload size (MB)",
+    "description": ""
+  },
+  "admin.dropbox.maxUploadHelp": {
+    "defaultMessage": "The largest file members can upload to Dropbox.",
+    "description": ""
+  },
+  "admin.dropbox.notConnected": {
+    "defaultMessage": "Not connected",
+    "description": ""
+  },
+  "admin.dropbox.reconnect": {
+    "defaultMessage": "Reconnect",
+    "description": ""
+  },
+  "admin.dropbox.redirectUri": {
+    "defaultMessage": "Register this OAuth redirect URI in the Dropbox App Console",
+    "description": ""
+  },
+  "admin.dropbox.rootPath": {
+    "defaultMessage": "Root folder",
+    "description": ""
+  },
+  "admin.dropbox.saveError": {
+    "defaultMessage": "Could not update the Dropbox connection.",
+    "description": ""
+  },
+  "admin.dropbox.scopes": {
+    "defaultMessage": "Enable these Dropbox scopes",
+    "description": ""
+  },
+  "admin.dropbox.team": {
+    "defaultMessage": "Team",
+    "description": ""
+  },
+  "admin.dropbox.teamRootPath": {
+    "defaultMessage": "Root folder for {team}",
+    "description": ""
+  },
+  "admin.dropbox.title": {
+    "defaultMessage": "Dropbox",
+    "description": ""
+  },
   "admin_settings.save_unsaved_changes": {
     "defaultMessage": "Please save unsaved changes first",
     "description": "Error shown to system admins when they click an action/test button in the System Console while the settings form still has unsaved changes."
@@ -24919,6 +25015,42 @@
     "defaultMessage": "Drop to upload to {location}",
     "description": "File explorer hint shown while files from the computer are dragged over a folder; location is the folder path, e.g. Town › Docs."
   },
+  "file_explorer.dropbox.actionError": {
+    "defaultMessage": "Could not complete the Dropbox action.",
+    "description": ""
+  },
+  "file_explorer.dropbox.deleteMessage": {
+    "defaultMessage": "{count, plural, one {This item} other {These # items}} will be deleted from Dropbox.",
+    "description": ""
+  },
+  "file_explorer.dropbox.deleteTitle": {
+    "defaultMessage": "Delete from Dropbox?",
+    "description": ""
+  },
+  "file_explorer.dropbox.loadError": {
+    "defaultMessage": "Could not load Dropbox files.",
+    "description": ""
+  },
+  "file_explorer.dropbox.notConnected": {
+    "defaultMessage": "Dropbox is not connected",
+    "description": ""
+  },
+  "file_explorer.dropbox.retry": {
+    "defaultMessage": "Retry",
+    "description": ""
+  },
+  "file_explorer.dropbox.settings": {
+    "defaultMessage": "Open Dropbox settings",
+    "description": ""
+  },
+  "file_explorer.dropbox.uploadFiles": {
+    "defaultMessage": "Upload files",
+    "description": ""
+  },
+  "file_explorer.dropbox.uploadFolder": {
+    "defaultMessage": "Upload folder",
+    "description": ""
+  },
   "file_explorer.empty.channels": {
     "defaultMessage": "You are not a member of any channel in this team.",
     "description": "File explorer root empty state: the user belongs to no channel, so there are no channel folders."
@@ -25562,6 +25694,10 @@
   "general_tab.filesInfo": {
     "defaultMessage": "When enabled, team members get a file explorer in the sidebar where every channel they belong to is a folder for uploading, organising and previewing files.",
     "description": "Help text under the Files setting in Team Settings."
+  },
+  "general_tab.filesTemplate.dropbox": {
+    "defaultMessage": "Use the \"dropbox\" kind to show the team’s connected Dropbox folder.",
+    "description": ""
   },
   "general_tab.filesTemplate.help": {
     "defaultMessage": "A JSON list of top folders: name, description, children, kind (\"library\", \"projects\", \"production\" for episode channels, \"channels\" for all channels) and access (\"admin\" hides the folder from everyone but admins, \"read\" lets only admins write). Leave it empty for no template.",

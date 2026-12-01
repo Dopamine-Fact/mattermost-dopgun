@@ -434,6 +434,16 @@ const (
 
 // Channel drives
 const (
+	AuditEventCreateDropboxFolder  = "createDropboxFolder"
+	AuditEventRenameDropboxItem    = "renameDropboxItem"
+	AuditEventDeleteDropboxItems   = "deleteDropboxItems"
+	AuditEventStartDropboxUpload   = "startDropboxUpload"
+	AuditEventFinishDropboxUpload  = "finishDropboxUpload"
+	AuditEventStartDropboxOAuth    = "startDropboxOAuth"
+	AuditEventCompleteDropboxOAuth = "completeDropboxOAuth"
+	AuditEventSetDropboxRootPath   = "setDropboxRootPath"
+	AuditEventDisconnectDropbox    = "disconnectDropbox"
+
 	AuditEventCreateDriveItem     = "createDriveItem"     // create a folder or add an upload to a channel drive
 	AuditEventPatchDriveItem      = "patchDriveItem"      // rename a channel drive item
 	AuditEventPatchDriveTaskFile  = "patchDriveTaskFile"  // rename a task's message file in its drive folder

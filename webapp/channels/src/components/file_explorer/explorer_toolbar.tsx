@@ -12,8 +12,8 @@ import type {ExplorerView} from './explorer_items';
 type Props = {
     view: ExplorerView;
     onViewChange: (view: ExplorerView) => void;
-    previewOpen: boolean;
-    onTogglePreview: () => void;
+    previewOpen?: boolean;
+    onTogglePreview?: () => void;
     onRefresh: () => void;
 
     /** Actions added by later features (file operations, upload) render first. */
@@ -52,7 +52,7 @@ const ExplorerToolbar = ({view, onViewChange, previewOpen, onTogglePreview, onRe
             {button(intl.formatMessage({id: 'file_explorer.refresh', defaultMessage: 'Refresh'}), <RefreshIcon size={18}/>, onRefresh)}
             {button(intl.formatMessage({id: 'file_explorer.view.icons', defaultMessage: 'Large icons'}), <AppsIcon size={18}/>, () => onViewChange('icons'), view === 'icons')}
             {button(intl.formatMessage({id: 'file_explorer.view.details', defaultMessage: 'Details'}), <FormatListBulletedIcon size={18}/>, () => onViewChange('details'), view === 'details')}
-            {button(intl.formatMessage({id: 'file_explorer.previewPane', defaultMessage: 'Preview pane'}), <EyeOutlineIcon size={18}/>, onTogglePreview, previewOpen)}
+            {onTogglePreview && button(intl.formatMessage({id: 'file_explorer.previewPane', defaultMessage: 'Preview pane'}), <EyeOutlineIcon size={18}/>, onTogglePreview, previewOpen)}
         </div>
     );
 };

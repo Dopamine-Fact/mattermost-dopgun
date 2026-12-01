@@ -37,6 +37,8 @@ func (cd *ConfigDiffs) Auditable() map[string]any {
 }
 
 var configSensitivePaths = map[string]bool{
+	"DropboxSettings.AppSecret":                              true,
+	"DropboxSettings":                                        true,
 	"LdapSettings.BindPassword":                              true,
 	"FileSettings.PublicLinkSalt":                            true,
 	"FileSettings.AmazonS3SecretAccessKey":                   true,

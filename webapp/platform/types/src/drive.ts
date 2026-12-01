@@ -49,7 +49,7 @@ export type DriveListing = {
 
 export type DriveChatFileSort = 'create_at' | 'name' | 'size';
 
-export type TeamFilesKind = '' | 'library' | 'projects' | 'production' | 'channels';
+export type TeamFilesKind = '' | 'library' | 'projects' | 'production' | 'channels' | 'dropbox';
 export type TeamFilesAccess = '' | 'admin' | 'read';
 
 /** One folder of a team's Files page template; id is its drive folder in the team files channel once applied. */
@@ -77,3 +77,25 @@ export type TeamFilesLayout = {
 };
 
 export type DriveShares = {item_id: string; team_ids: string[]};
+
+export type DropboxEntry = {
+    name: string;
+    path: string;
+    is_folder: boolean;
+    size: number;
+    modified_at: number;
+};
+
+export type DropboxListing = {
+    entries: DropboxEntry[];
+    path: string;
+};
+
+export type DropboxConnectionStatus = {
+    team_id: string;
+    connected: boolean;
+    account_name: string;
+    account_email: string;
+    root_path: string;
+    connected_at: number;
+};

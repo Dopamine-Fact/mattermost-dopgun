@@ -12,8 +12,8 @@ export type Crumb = {label: string; to: string};
 type Props = {
     crumbs: Crumb[];
     upTo?: string;
-    search: string;
-    onSearch: (value: string) => void;
+    search?: string;
+    onSearch?: (value: string) => void;
 };
 
 const ExplorerAddressBar = ({crumbs, upTo, search, onSearch}: Props) => {
@@ -62,16 +62,18 @@ const ExplorerAddressBar = ({crumbs, upTo, search, onSearch}: Props) => {
                     </React.Fragment>
                 ))}
             </nav>
-            <label className='ExplorerAddressBar__search'>
-                <MagnifyIcon size={16}/>
-                <input
-                    type='search'
-                    value={search}
-                    placeholder={searchLabel}
-                    aria-label={searchLabel}
-                    onChange={(e) => onSearch(e.target.value)}
-                />
-            </label>
+            {onSearch && (
+                <label className='ExplorerAddressBar__search'>
+                    <MagnifyIcon size={16}/>
+                    <input
+                        type='search'
+                        value={search}
+                        placeholder={searchLabel}
+                        aria-label={searchLabel}
+                        onChange={(e) => onSearch(e.target.value)}
+                    />
+                </label>
+            )}
         </div>
     );
 };

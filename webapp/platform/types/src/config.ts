@@ -1126,7 +1126,15 @@ export type AIRecapSettings = {
     EnforceCooldown: boolean;
 };
 
+export type DropboxSettings = {
+    Enable: boolean;
+    AppKey: string;
+    AppSecret: string;
+    MaxUploadSizeMB: number;
+};
+
 export type AdminConfig = {
+    DropboxSettings: DropboxSettings;
     ServiceSettings: ServiceSettings;
     TeamSettings: TeamSettings;
     ClientRequirements: ClientRequirements;

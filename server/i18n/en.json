@@ -8831,6 +8831,61 @@
     "description": "Error shown when a user downloads a file explorer selection as a zip archive and the files add up to more than 200 MB."
   },
   {
+    "id": "app.dropbox.conflict.app_error",
+    "translation": "Dropbox could not complete the operation because of a conflict.",
+    "description": "Returned when a Dropbox write conflicts with the current state of a file or folder."
+  },
+  {
+    "id": "app.dropbox.disabled.app_error",
+    "translation": "Dropbox is disabled.",
+    "description": "Returned by Dropbox routes when the system integration is turned off."
+  },
+  {
+    "id": "app.dropbox.not_connected.app_error",
+    "translation": "Dropbox is not connected for this team.",
+    "description": "Returned when the team has no connection or the connected account has revoked access."
+  },
+  {
+    "id": "app.dropbox.oauth_config.app_error",
+    "translation": "Set the Dropbox app key, app secret, and Site URL before connecting.",
+    "description": "Returned when a system admin starts or completes Dropbox OAuth without the required server settings."
+  },
+  {
+    "id": "app.dropbox.oauth_state.app_error",
+    "translation": "The Dropbox connection request is invalid or has expired. Start the connection again.",
+    "description": "Returned when the Dropbox OAuth callback has an invalid, expired, reused, or mismatched state."
+  },
+  {
+    "id": "app.dropbox.offset.app_error",
+    "translation": "The Dropbox upload size, chunk, or offset is invalid.",
+    "description": "Returned when an upload chunk or final byte count does not match the pending Dropbox upload."
+  },
+  {
+    "id": "app.dropbox.path.app_error",
+    "translation": "The Dropbox path or name is invalid.",
+    "description": "Returned when a Dropbox path is outside the team folder or contains an invalid file or folder name."
+  },
+  {
+    "id": "app.dropbox.store.app_error",
+    "translation": "Could not access the Dropbox connection settings.",
+    "description": "Returned when the server cannot read or save its team Dropbox connection records."
+  },
+  {
+    "id": "app.dropbox.too_large.app_error",
+    "translation": "The Dropbox upload exceeds the size limit.",
+    "description": "Returned when the file exceeds the Dropbox upload limit or a chunk exceeds its allowed size."
+  },
+  {
+    "id": "app.dropbox.upload_not_found.app_error",
+    "translation": "The Dropbox upload was not found.",
+    "description": "Returned when a pending upload has expired or belongs to another team or user."
+  },
+  {
+    "id": "app.dropbox.upstream.app_error",
+    "translation": "Could not complete the Dropbox request.",
+    "description": "Returned when a request to the Dropbox service fails."
+  },
+  {
     "id": "app.email.no_rate_limiter.app_error",
     "translation": "Rate limiter is not set up.",
     "description": "Internal API error when the email invitation rate limiter component is not initialized; technical message."

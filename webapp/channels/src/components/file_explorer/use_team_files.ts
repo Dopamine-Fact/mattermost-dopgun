@@ -11,6 +11,7 @@ import {Client4} from 'mattermost-redux/client';
 export const PRODUCTION_PAGE = '~production';
 export const CHANNELS_PAGE = '~channels';
 export const SHARED_PAGE = '~shared';
+export const DROPBOX_PAGE = '~dropbox';
 export const isTemplatePage = (name?: string) => Boolean(name?.startsWith('~'));
 
 /** The team's Files page layout; opening it makes the user a member of the team files channel. */

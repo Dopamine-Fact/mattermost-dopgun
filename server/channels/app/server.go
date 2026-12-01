@@ -90,6 +90,7 @@ const (
 var SentryDSN = "https://eaf281226106b5bba68694d1316da21c@o94110.ingest.us.sentry.io/5212327"
 
 type Server struct {
+	dropbox dropboxState
 	// RootRouter is the starting point for all HTTP requests to the server.
 	RootRouter *mux.Router
 

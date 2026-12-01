@@ -57,6 +57,10 @@ func Desanitize(actual, target *model.Config) {
 		target.GitLabSettings.Secret = actual.GitLabSettings.Secret
 	}
 
+	if target.DropboxSettings.AppSecret != nil && *target.DropboxSettings.AppSecret == model.FakeSetting {
+		target.DropboxSettings.AppSecret = actual.DropboxSettings.AppSecret
+	}
+
 	if target.GoogleSettings.Secret != nil && *target.GoogleSettings.Secret == model.FakeSetting {
 		target.GoogleSettings.Secret = actual.GoogleSettings.Secret
 	}
