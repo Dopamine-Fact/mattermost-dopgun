@@ -1306,8 +1306,8 @@ type PersonalNoteStore interface {
 	// Update writes every editable field; *store.ErrNotFound when it does not exist.
 	Update(n *model.PersonalNote) (*model.PersonalNote, error)
 	Delete(id string) error
-	// GetForTeam lists userID's notes plus other users' team-visible notes whose owner is still an active member
-	// and not deactivated. Dated notes order by Date, Time (all-day first), CreateAt; undated ones open first, newest first.
+	// GetForTeam lists userID's notes plus other users' team-visible notes and notes tagging userID (the latter even
+	// with OnlyMine) whose owner is still an active member and not deactivated. Dated notes order by Date, Time (all-day first), CreateAt; undated ones open first, newest first.
 	GetForTeam(teamID, userID string, opts PersonalNoteListOptions) ([]*model.PersonalNote, error)
 	// GetDueReminders lists notes with 0 < RemindAt <= now, oldest first, across all teams.
 	GetDueReminders(now int64, limit int) ([]*model.PersonalNote, error)

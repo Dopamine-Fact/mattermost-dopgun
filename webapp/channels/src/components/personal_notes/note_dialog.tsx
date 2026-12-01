@@ -3,17 +3,21 @@
 
 import React, {useState} from 'react';
 import {FormattedMessage, useIntl} from 'react-intl';
+import {useSelector} from 'react-redux';
 
 import {GenericModal} from '@mattermost/components';
 import type {PersonalNote, PersonalNoteVisibility} from '@mattermost/types/personal_notes';
 
 import {Client4} from 'mattermost-redux/client';
+import {getUsers} from 'mattermost-redux/selectors/entities/users';
 
 import NoteColorPalette from './note_color_palette';
+import {NoteTagList, NoteTagPicker, canTag} from './note_tags';
 import {NO_REMINDER, reminderOptions, toLocalDateString, validateNote} from './note_utils';
 
 type Props = {
     teamId: string;
+    currentUserId: string;
     note: Partial<PersonalNote>;
     readOnly: boolean;
     ownerName: string;
@@ -28,7 +32,7 @@ const errorMessages: Record<string, string> = {
     'personal_notes.error.reminderWithoutDate': 'Pick a date to set a reminder.',
 };
 
-const NoteDialog = ({teamId, note: initial, readOnly, ownerName, onClose, onChanged}: Props) => {
+const NoteDialog = ({teamId, currentUserId, note: initial, readOnly, ownerName, onClose, onChanged}: Props) => {
     const {formatMessage} = useIntl();
     const [show, setShow] = useState(true);
     const [note, setNote] = useState<Partial<PersonalNote>>(initial);
@@ -36,9 +40,14 @@ const NoteDialog = ({teamId, note: initial, readOnly, ownerName, onClose, onChan
     const [saving, setSaving] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [error, setError] = useState('');
+    const users = useSelector(getUsers);
     const isNew = !initial.id;
+    const tagged = note.tagged_user_ids ?? [];
 
     const set = (patch: Partial<PersonalNote>) => setNote((n) => ({...n, ...patch}));
+
+    // A guest can't be tagged on a private note, so making it private untags them.
+    const changeVisibility = (visibility: PersonalNoteVisibility) => set({visibility, tagged_user_ids: tagged.filter((id) => !users[id] || canTag(users[id], visibility))});
     const close = () => setShow(false);
 
     const save = async () => {
@@ -56,6 +65,7 @@ const NoteDialog = ({teamId, note: initial, readOnly, ownerName, onClose, onChan
                 date: note.date ?? '',
                 time: note.time ?? '',
                 remind_minutes: note.date ? note.remind_minutes ?? NO_REMINDER : NO_REMINDER,
+                tagged_user_ids: tagged,
             };
             const color = note.color ?? '';
             if (isNew) {
@@ -115,6 +125,7 @@ const NoteDialog = ({teamId, note: initial, readOnly, ownerName, onClose, onChan
                         )}
                     </div>
                     {note.message && <p className='PersonalNoteDialog__message'>{note.message}</p>}
+                    <NoteTagList userIds={tagged}/>
                 </div>
             </GenericModal>
         );
@@ -283,12 +294,20 @@ const NoteDialog = ({teamId, note: initial, readOnly, ownerName, onClose, onChan
                                 type='radio'
                                 name='personalNoteVisibility'
                                 checked={(note.visibility ?? 'private') === v}
-                                onChange={() => set({visibility: v})}
+                                onChange={() => changeVisibility(v)}
                             />
                             {v === 'private' ? formatMessage({id: 'personal_notes.visibility.private', defaultMessage: 'Only me'}) : formatMessage({id: 'personal_notes.visibility.team', defaultMessage: 'Team'})}
                         </label>
                     ))}
                 </fieldset>
+                <NoteTagPicker
+                    teamId={teamId}
+                    ownerId={initial.user_id ?? currentUserId}
+                    visibility={note.visibility ?? 'private'}
+                    value={tagged}
+                    disabled={saving}
+                    onChange={(ids) => set({tagged_user_ids: ids})}
+                />
                 {!isNew && (
                     <label className='PersonalNoteDialog__check'>
                         <input

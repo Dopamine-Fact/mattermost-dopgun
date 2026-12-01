@@ -28,6 +28,7 @@ import {getCurrentLocale} from 'selectors/i18n';
 import {isUseMilitaryTime} from 'selectors/preferences';
 
 import NoteDialog from './note_dialog';
+import {NoteTagAvatars} from './note_tags';
 import {NO_REMINDER, dropToPatch, noteToEvent, toLocalDateString, toLocalTimeString} from './note_utils';
 import UndatedList from './undated_list';
 
@@ -92,8 +93,8 @@ const PersonalNotesPage = () => {
             setNotes(dated);
             setUndated(withoutDate);
             setError('');
-            const owners = [...new Set([...dated, ...withoutDate].map((n) => n.user_id))];
-            dispatch(getMissingProfilesByIds(owners));
+            const people = [...new Set([...dated, ...withoutDate].flatMap((n) => [n.user_id, ...(n.tagged_user_ids ?? [])]))];
+            dispatch(getMissingProfilesByIds(people));
         } catch (e) {
             if (seq === requestSeq.current) {
                 setError((e as Error).message);
@@ -175,6 +176,7 @@ const PersonalNotesPage = () => {
                 {arg.timeText && <span className='PersonalNote__time'>{arg.timeText}</span>}
                 <span className='PersonalNote__title'>{arg.event.title}</span>
                 {!own && <span className='PersonalNote__owner'>{arg.event.extendedProps.ownerName}</span>}
+                <NoteTagAvatars userIds={note.tagged_user_ids}/>
                 {note.remind_at > 0 && <BellOutlineIcon size={12}/>}
             </span>
         );
@@ -270,6 +272,7 @@ const PersonalNotesPage = () => {
             {dialog && (
                 <NoteDialog
                     teamId={teamId}
+                    currentUserId={currentUserId}
                     note={dialog.note}
                     readOnly={dialog.readOnly}
                     ownerName={ownerName(dialog.note.user_id ?? currentUserId)}

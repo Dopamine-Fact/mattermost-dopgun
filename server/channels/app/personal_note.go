@@ -61,6 +61,9 @@ func (a *App) CreatePersonalNote(rctx request.CTX, note *model.PersonalNote) (*m
 	if appErr := note.IsValid(); appErr != nil {
 		return nil, appErr
 	}
+	if appErr := a.checkPersonalNoteTags(rctx, note, nil); appErr != nil {
+		return nil, appErr
+	}
 	note.ComputeRemindAt(a.personalNoteLocation(rctx, note.UserId), model.GetMillis())
 	saved, err := a.Srv().Store().PersonalNote().Save(note)
 	if err != nil {
@@ -69,14 +72,50 @@ func (a *App) CreatePersonalNote(rctx request.CTX, note *model.PersonalNote) (*m
 	return saved, nil
 }
 
-// getPersonalNoteFor loads a note userID may see in teamID. Someone else's private note, or a note of another team,
-// is reported as missing; forWrite also rejects someone else's shared note with 403.
+// checkPersonalNoteTags allows tagging active, non-bot members of the note's team, and guests only on team-visible
+// notes so a private note is never shown to one. A newly added user who is not allowed fails with 400; one tagged
+// earlier who no longer is (left the team, deactivated, or a guest on a note made private) is dropped.
+func (a *App) checkPersonalNoteTags(rctx request.CTX, note *model.PersonalNote, previous model.StringArray) *model.AppError {
+	if len(note.TaggedUserIds) == 0 {
+		return nil
+	}
+	members, appErr := a.GetTeamMembersByIds(note.TeamId, note.TaggedUserIds, nil)
+	if appErr != nil {
+		return appErr
+	}
+	users, appErr := a.GetUsers(rctx, note.TaggedUserIds)
+	if appErr != nil {
+		return appErr
+	}
+	activeMember := make(map[string]bool, len(members))
+	for _, m := range members {
+		activeMember[m.UserId] = m.DeleteAt == 0
+	}
+	allowed := make(map[string]bool, len(users))
+	for _, u := range users {
+		allowed[u.Id] = activeMember[u.Id] && u.DeleteAt == 0 && !u.IsBot &&
+			(!u.IsGuest() || note.Visibility == model.PersonalNoteVisibilityTeam)
+	}
+	kept := model.StringArray{}
+	for _, id := range note.TaggedUserIds {
+		if allowed[id] {
+			kept = append(kept, id)
+		} else if !previous.Contains(id) {
+			return model.NewAppError("checkPersonalNoteTags", "app.note.invalid_tag.app_error", nil, "id="+note.Id+" user_id="+id, http.StatusBadRequest)
+		}
+	}
+	note.TaggedUserIds = kept
+	return nil
+}
+
+// getPersonalNoteFor loads a note userID may see in teamID: their own, a team-visible one, or one tagging them.
+// Any other note, or a note of another team, is reported as missing; forWrite also rejects someone else's note with 403.
 func (a *App) getPersonalNoteFor(teamID, noteID, userID string, forWrite bool) (*model.PersonalNote, *model.AppError) {
 	note, err := a.Srv().Store().PersonalNote().Get(noteID)
 	if err != nil {
 		return nil, personalNoteStoreError("getPersonalNoteFor", noteID, err)
 	}
-	if note.TeamId != teamID || (note.UserId != userID && note.Visibility != model.PersonalNoteVisibilityTeam) {
+	if note.TeamId != teamID || (note.UserId != userID && note.Visibility != model.PersonalNoteVisibilityTeam && !note.TaggedUserIds.Contains(userID)) {
 		return nil, model.NewAppError("getPersonalNoteFor", "app.note.not_found.app_error", nil, "id="+noteID, http.StatusNotFound)
 	}
 	if forWrite && note.UserId != userID {
@@ -102,9 +141,13 @@ func (a *App) PatchPersonalNote(rctx request.CTX, teamID, noteID, userID string,
 	if appErr != nil {
 		return nil, appErr
 	}
+	previousTags := note.TaggedUserIds
 	note.Patch(patch)
 	note.PreUpdate()
 	if appErr := note.IsValid(); appErr != nil {
+		return nil, appErr
+	}
+	if appErr := a.checkPersonalNoteTags(rctx, note, previousTags); appErr != nil {
 		return nil, appErr
 	}
 	note.ComputeRemindAt(a.personalNoteLocation(rctx, note.UserId), model.GetMillis())
@@ -125,7 +168,7 @@ func (a *App) DeletePersonalNote(rctx request.CTX, teamID, noteID, userID string
 	return nil
 }
 
-// CheckNoteReminders DMs every due reminder to its owner from the system bot. Reminders of a team with notes turned
+// CheckNoteReminders DMs every due reminder to its owner, and then to its tagged users, from the system bot. Reminders of a team with notes turned
 // off, or of an owner who left the team or was deactivated, are cleared without being sent. A reminder is cleared
 // only after its DM is posted, so a failure retries on the next tick (and a crash in between can send it twice).
 func (a *App) CheckNoteReminders(rctx request.CTX) {
@@ -164,12 +207,29 @@ func (a *App) CheckNoteReminders(rctx request.CTX) {
 		}
 		deliverable := team != nil && team.NotesEnabled && team.DeleteAt == 0 &&
 			userErr == nil && user.DeleteAt == 0 && memberErr == nil && member.DeleteAt == 0
-		if deliverable && !a.sendNoteReminder(rctx, systemBot.UserId, team, user, note) {
-			continue
+		if deliverable {
+			if !a.sendNoteReminder(rctx, systemBot.UserId, team, user, note) {
+				continue
+			}
+			a.sendNoteReminderToTagged(rctx, systemBot.UserId, team, note)
 		}
 		if err := a.Srv().Store().PersonalNote().ClearReminder(note.Id); err != nil {
 			rctx.Logger().Error("Failed to clear note reminder", mlog.Err(err), mlog.String("note_id", note.Id))
 		}
+	}
+}
+
+// sendNoteReminderToTagged DMs each tagged user still allowed to see the note. It is best-effort: a failure is
+// logged, not retried, so a retry never repeats the owner's DM.
+func (a *App) sendNoteReminderToTagged(rctx request.CTX, botID string, team *model.Team, note *model.PersonalNote) {
+	for _, id := range note.TaggedUserIds {
+		user, userErr := a.GetUser(rctx, id)
+		member, memberErr := a.GetTeamMember(rctx, note.TeamId, id)
+		if userErr != nil || memberErr != nil || user.DeleteAt != 0 || member.DeleteAt != 0 ||
+			(user.IsGuest() && note.Visibility != model.PersonalNoteVisibilityTeam) {
+			continue
+		}
+		a.sendNoteReminder(rctx, botID, team, user, note)
 	}
 }
 

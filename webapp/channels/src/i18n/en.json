@@ -30055,6 +30055,22 @@
     "defaultMessage": "Calendar",
     "description": "Sidebar link that opens the team's Calendar page of personal notes."
   },
+  "personal_notes.tags": {
+    "defaultMessage": "Tagged people",
+    "description": "Calendar page (personal notes): heading of the note dialog section listing the team members tagged on the note."
+  },
+  "personal_notes.tags.add": {
+    "defaultMessage": "Tag a person",
+    "description": "Calendar page (personal notes): accessible name of the team-member select that tags one more person on a note."
+  },
+  "personal_notes.tags.addPlaceholder": {
+    "defaultMessage": "Tag a person…",
+    "description": "Calendar page (personal notes): first, empty option of the team-member select that tags a person on a note."
+  },
+  "personal_notes.tags.remove": {
+    "defaultMessage": "Untag {name}",
+    "description": "Calendar page (personal notes): accessible name of the button that removes a tagged person from a note; {name} is that person's display name."
+  },
   "personal_notes.title": {
     "defaultMessage": "Calendar",
     "description": "Calendar page (personal notes): heading of the Calendar page."

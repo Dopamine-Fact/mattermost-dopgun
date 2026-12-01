@@ -42,6 +42,7 @@ func personalNoteTitles(notes []*model.PersonalNote) []string {
 func testPersonalNoteSaveGetUpdateDelete(t *testing.T, ss store.Store) {
 	input := newPersonalNote(model.NewId(), model.NewId(), "Send report", "2026-11-25", "10:00", model.PersonalNoteVisibilityPrivate)
 	input.Color = "#aec9f5"
+	input.TaggedUserIds = model.StringArray{model.NewId()}
 	n := savePersonalNote(t, ss, input)
 
 	got, err := ss.PersonalNote().Get(n.Id)
@@ -51,6 +52,7 @@ func testPersonalNoteSaveGetUpdateDelete(t *testing.T, ss store.Store) {
 	got.Title = "Send the report"
 	got.DoneAt = 5
 	got.Color = ""
+	got.TaggedUserIds = nil
 	_, err = ss.PersonalNote().Update(got)
 	require.NoError(t, err)
 	got, err = ss.PersonalNote().Get(n.Id)
@@ -58,6 +60,7 @@ func testPersonalNoteSaveGetUpdateDelete(t *testing.T, ss store.Store) {
 	require.Equal(t, "Send the report", got.Title)
 	require.Equal(t, int64(5), got.DoneAt)
 	require.Empty(t, got.Color)
+	require.Equal(t, model.StringArray{}, got.TaggedUserIds)
 
 	require.NoError(t, ss.PersonalNote().Delete(n.Id))
 	_, err = ss.PersonalNote().Get(n.Id)
@@ -116,11 +119,29 @@ func testPersonalNoteGetForTeam(t *testing.T, rctx request.CTX, ss store.Store) 
 	require.NoError(t, err)
 	require.Equal(t, []string{"B team", "A team"}, personalNoteTitles(notes))
 
+	// A note tagging c shows up for c, private or not and even with OnlyMine, unless its owner is gone.
+	tagged := func(owner, title string) {
+		n := newPersonalNote(teamID, owner, title, day, "", model.PersonalNoteVisibilityPrivate)
+		n.TaggedUserIds = model.StringArray{b, c}
+		savePersonalNote(t, ss, n)
+	}
+	tagged(a, "A tags C")
+	tagged(d, "D tags C")
+	tagged(e, "E tags C")
+	notes, err = ss.PersonalNote().GetForTeam(teamID, c, november)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []string{"B team", "A team", "A tags C"}, personalNoteTitles(notes))
+	cOnlyMine := november
+	cOnlyMine.OnlyMine = true
+	notes, err = ss.PersonalNote().GetForTeam(teamID, c, cOnlyMine)
+	require.NoError(t, err)
+	require.Equal(t, []string{"A tags C"}, personalNoteTitles(notes))
+
 	onlyMine := november
 	onlyMine.OnlyMine = true
 	notes, err = ss.PersonalNote().GetForTeam(teamID, a, onlyMine)
 	require.NoError(t, err)
-	require.ElementsMatch(t, []string{"A private", "A team"}, personalNoteTitles(notes))
+	require.ElementsMatch(t, []string{"A private", "A team", "A tags C"}, personalNoteTitles(notes))
 
 	notes, err = ss.PersonalNote().GetForTeam(teamID, a, store.PersonalNoteListOptions{Undated: true})
 	require.NoError(t, err)

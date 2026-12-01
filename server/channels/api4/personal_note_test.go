@@ -227,3 +227,64 @@ func TestPersonalNotePatchDone(t *testing.T) {
 	CheckErrorID(t, err, "model.personal_note.is_valid.time.app_error")
 	CheckBadRequestStatus(t, resp)
 }
+
+func TestPersonalNoteTags(t *testing.T) {
+	mainHelper.Parallel(t)
+	th, ctx := setupPersonalNotes(t)
+	teamID := th.BasicTeam.Id
+	client2 := loginClient(t, ctx, th, th.BasicUser2)
+
+	note := createNote(t, ctx, th.Client, teamID, &model.PersonalNote{Title: "about you", Date: "2026-11-25", TaggedUserIds: model.StringArray{th.BasicUser2.Id}})
+	require.Equal(t, model.StringArray{th.BasicUser2.Id}, note.TaggedUserIds)
+
+	t.Run("the tagged user sees the private note but cannot change it", func(t *testing.T) {
+		got, _, err := client2.GetPersonalNote(ctx, teamID, note.Id)
+		require.NoError(t, err)
+		require.Equal(t, "about you", got.Title)
+		for _, onlyMine := range []bool{false, true} {
+			notes, _, err := client2.GetPersonalNotes(ctx, teamID, "2026-11-01", "2026-11-30", false, onlyMine)
+			require.NoError(t, err)
+			require.Len(t, notes, 1)
+			require.Equal(t, note.Id, notes[0].Id)
+		}
+		_, resp, err := client2.PatchPersonalNote(ctx, teamID, note.Id, &model.PersonalNotePatch{TaggedUserIds: &[]string{}})
+		CheckErrorID(t, err, "app.note.not_owner.app_error")
+		CheckForbiddenStatus(t, resp)
+	})
+
+	t.Run("only active members can be tagged, guests only on team notes", func(t *testing.T) {
+		outsider := th.CreateUser(t)
+		guest := th.CreateGuestUser(t)
+		th.LinkUserToTeam(t, guest, th.BasicTeam)
+		deactivated := th.CreateUser(t)
+		th.LinkUserToTeam(t, deactivated, th.BasicTeam)
+		_, appErr := th.App.UpdateActive(th.Context, deactivated, false)
+		require.Nil(t, appErr)
+
+		for name, id := range map[string]string{"outsider": outsider.Id, "guest": guest.Id, "deactivated": deactivated.Id, "unknown": model.NewId()} {
+			_, resp, err := th.Client.CreatePersonalNote(ctx, teamID, &model.PersonalNote{Title: name, RemindMinutes: -1, TaggedUserIds: model.StringArray{id}})
+			CheckErrorID(t, err, "app.note.invalid_tag.app_error")
+			CheckBadRequestStatus(t, resp)
+		}
+		_, resp, err := th.Client.CreatePersonalNote(ctx, teamID, &model.PersonalNote{Title: "me", RemindMinutes: -1, TaggedUserIds: model.StringArray{th.BasicUser.Id}})
+		CheckErrorID(t, err, "model.personal_note.is_valid.tagged_user_ids.app_error")
+		CheckBadRequestStatus(t, resp)
+
+		shared := createNote(t, ctx, th.Client, teamID, &model.PersonalNote{Title: "with guest", Visibility: model.PersonalNoteVisibilityTeam, TaggedUserIds: model.StringArray{guest.Id}})
+		require.Equal(t, model.StringArray{guest.Id}, shared.TaggedUserIds)
+		// Making it private drops the guest instead of showing them a private note.
+		private, _, err := th.Client.PatchPersonalNote(ctx, teamID, shared.Id, &model.PersonalNotePatch{Visibility: new(model.PersonalNoteVisibilityPrivate)})
+		require.NoError(t, err)
+		require.Equal(t, model.StringArray{}, private.TaggedUserIds)
+	})
+
+	t.Run("someone tagged earlier who left is dropped on the next edit", func(t *testing.T) {
+		user := th.CreateUser(t)
+		th.LinkUserToTeam(t, user, th.BasicTeam)
+		n := createNote(t, ctx, th.Client, teamID, &model.PersonalNote{Title: "team", TaggedUserIds: model.StringArray{user.Id, th.BasicUser2.Id}})
+		th.UnlinkUserFromTeam(t, user, th.BasicTeam)
+		patched, _, err := th.Client.PatchPersonalNote(ctx, teamID, n.Id, &model.PersonalNotePatch{Title: new("renamed")})
+		require.NoError(t, err)
+		require.Equal(t, model.StringArray{th.BasicUser2.Id}, patched.TaggedUserIds)
+	})
+}

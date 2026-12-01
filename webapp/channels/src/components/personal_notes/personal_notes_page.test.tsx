@@ -57,6 +57,7 @@ jest.mock('@fullcalendar/core/locales-all', () => []);
 jest.mock('mattermost-redux/actions/users', () => ({
     ...jest.requireActual('mattermost-redux/actions/users'),
     getMissingProfilesByIds: jest.fn(() => () => Promise.resolve({data: []})),
+    getProfilesInTeam: jest.fn(() => () => Promise.resolve({data: []})),
 }));
 
 function note(over: Partial<PersonalNote>): PersonalNote {
@@ -82,10 +83,15 @@ function renderPage() {
     const team = TestHelper.getTeamMock({id: 'team1', name: 'team', notes_enabled: true});
     const me = TestHelper.getUserMock({id: 'me', username: 'me'});
     const ayse = TestHelper.getUserMock({id: 'ayse', username: 'ayse'});
+    const misafir = TestHelper.getUserMock({id: 'misafir', username: 'misafir', roles: 'system_guest'});
     const state = {
         entities: {
             teams: {currentTeamId: team.id, teams: {[team.id]: team}},
-            users: {currentUserId: me.id, profiles: {[me.id]: me, [ayse.id]: ayse}},
+            users: {
+                currentUserId: me.id,
+                profiles: {[me.id]: me, [ayse.id]: ayse, [misafir.id]: misafir},
+                profilesInTeam: {[team.id]: new Set([me.id, ayse.id, misafir.id])},
+            },
         },
     };
     return renderWithContext(
@@ -170,6 +176,41 @@ describe('PersonalNotesPage', () => {
         fireEvent.click(screen.getByRole('radio', {name: 'Default'}));
         fireEvent.click(screen.getByRole('button', {name: 'Save'}));
         await waitFor(() => expect(patch).toHaveBeenCalledWith('team1', 'n1', expect.objectContaining({color: ''})));
+    });
+
+    test('tags a teammate on a new note', async () => {
+        const create = jest.spyOn(Client4, 'createPersonalNote').mockResolvedValue(note({tagged_user_ids: ['ayse']}));
+        renderPage();
+        fireEvent.click(screen.getByRole('button', {name: 'Note'}));
+        fireEvent.change(await screen.findByRole('textbox', {name: 'Title'}), {target: {value: 'Shoot plan'}});
+        const picker = screen.getByRole('combobox', {name: 'Tag a person'});
+        expect(screen.queryByRole('option', {name: 'me'})).not.toBeInTheDocument();
+        fireEvent.change(picker, {target: {value: 'ayse'}});
+        expect(screen.getByRole('button', {name: 'Untag ayse'})).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+        await waitFor(() => expect(create).toHaveBeenCalledWith('team1', expect.objectContaining({title: 'Shoot plan', tagged_user_ids: ['ayse']})));
+    });
+
+    test('guests can be tagged only on team notes, and making the note private untags them', async () => {
+        renderPage();
+        fireEvent.click(screen.getByRole('button', {name: 'Note'}));
+        const picker = await screen.findByRole('combobox', {name: 'Tag a person'});
+        expect(screen.queryByRole('option', {name: 'misafir'})).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('radio', {name: 'Team'}));
+        fireEvent.change(picker, {target: {value: 'misafir'}});
+        expect(screen.getByRole('button', {name: 'Untag misafir'})).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('radio', {name: 'Only me'}));
+        expect(screen.queryByRole('button', {name: 'Untag misafir'})).not.toBeInTheDocument();
+    });
+
+    test('a note tagging me opens read-only and lists who it tags', async () => {
+        getNotes.mockImplementation(async (_teamId, query) => (query.undated ? [] : [note({id: 'n2', user_id: 'ayse', title: 'About me', tagged_user_ids: ['me']})]));
+        renderPage();
+        fireEvent.click(screen.getByText('fire-datesSet'));
+        fireEvent.click(await screen.findByText('About me'));
+        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByRole('listitem')).toHaveTextContent('me');
+        expect(screen.queryByRole('button', {name: 'Save'})).not.toBeInTheDocument();
     });
 
     test('a rejected drop is reverted', async () => {

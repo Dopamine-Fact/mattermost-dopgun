@@ -25,6 +25,14 @@ func validPersonalNote() *PersonalNote {
 	return n
 }
 
+func newIds(n int) StringArray {
+	ids := make(StringArray, n)
+	for i := range ids {
+		ids[i] = NewId()
+	}
+	return ids
+}
+
 func TestPersonalNoteIsValid(t *testing.T) {
 	for name, tc := range map[string]struct {
 		mutate func(n *PersonalNote)
@@ -53,6 +61,12 @@ func TestPersonalNoteIsValid(t *testing.T) {
 		"reminder without date": {func(n *PersonalNote) { n.Date, n.Time, n.RemindMinutes = "", "", 0 }, "model.personal_note.is_valid.remind_minutes.app_error"},
 		"reminder -2":           {func(n *PersonalNote) { n.RemindMinutes = -2 }, "model.personal_note.is_valid.remind_minutes.app_error"},
 		"reminder 10081":        {func(n *PersonalNote) { n.RemindMinutes = 10081 }, "model.personal_note.is_valid.remind_minutes.app_error"},
+		"valid tags":            {func(n *PersonalNote) { n.TaggedUserIds = StringArray{NewId(), NewId()} }, ""},
+		"20 tags":               {func(n *PersonalNote) { n.TaggedUserIds = newIds(20) }, ""},
+		"21 tags":               {func(n *PersonalNote) { n.TaggedUserIds = newIds(21) }, "model.personal_note.is_valid.tagged_user_ids.app_error"},
+		"tag the owner":         {func(n *PersonalNote) { n.TaggedUserIds = StringArray{n.UserId} }, "model.personal_note.is_valid.tagged_user_ids.app_error"},
+		"tag twice":             {func(n *PersonalNote) { id := NewId(); n.TaggedUserIds = StringArray{id, id} }, "model.personal_note.is_valid.tagged_user_ids.app_error"},
+		"bad tag id":            {func(n *PersonalNote) { n.TaggedUserIds = StringArray{"x"} }, "model.personal_note.is_valid.tagged_user_ids.app_error"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			n := validPersonalNote()
@@ -76,6 +90,7 @@ func TestPersonalNotePreSave(t *testing.T) {
 	assert.Equal(t, PersonalNoteVisibilityPrivate, n.Visibility)
 	assert.NotZero(t, n.CreateAt)
 	assert.Equal(t, n.CreateAt, n.UpdateAt)
+	assert.Equal(t, StringArray{}, n.TaggedUserIds, "never nil, so it is stored as []")
 }
 
 func TestPersonalNoteComputeRemindAt(t *testing.T) {
@@ -139,4 +154,12 @@ func TestPersonalNotePatch(t *testing.T) {
 
 	n.Patch(&PersonalNotePatch{Color: new("")})
 	assert.Empty(t, n.Color)
+
+	tagged := NewId()
+	n.Patch(&PersonalNotePatch{TaggedUserIds: &[]string{tagged}})
+	assert.Equal(t, StringArray{tagged}, n.TaggedUserIds)
+	n.Patch(&PersonalNotePatch{Title: &title})
+	assert.Equal(t, StringArray{tagged}, n.TaggedUserIds, "absent tags are left alone")
+	n.Patch(&PersonalNotePatch{TaggedUserIds: &[]string{}})
+	assert.Equal(t, StringArray{}, n.TaggedUserIds)
 }

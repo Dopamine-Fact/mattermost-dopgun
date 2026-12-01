@@ -10276,6 +10276,11 @@
     "description": "Error returned when a personal notes or calendar action is attempted on a team that has personal notes turned off or is archived."
   },
   {
+    "id": "app.note.invalid_tag.app_error",
+    "translation": "Only active members of this team can be tagged on a note, and guests only on notes the team can see.",
+    "description": "Error returned when a calendar note is saved with a tagged person who is not an active team member, is a bot, or is a guest on a private note."
+  },
+  {
     "id": "app.note.not_found.app_error",
     "translation": "The note was not found.",
     "description": "Error returned when a personal note does not exist, belongs to another team, or is another user's private note."
@@ -19480,6 +19485,11 @@
     "id": "model.personal_note.is_valid.remind_minutes.app_error",
     "translation": "Reminders need a date and must be at most 7 days before it.",
     "description": "Validation error when a personal note (Calendar page) is saved with a reminder on an undated note or an out-of-range reminder offset."
+  },
+  {
+    "id": "model.personal_note.is_valid.tagged_user_ids.app_error",
+    "translation": "A note can tag at most 20 people, each once, and not its own author.",
+    "description": "API validation error when a calendar note's list of tagged people is too long, repeats someone, holds an invalid id, or includes the note's author."
   },
   {
     "id": "model.personal_note.is_valid.team_id.app_error",
