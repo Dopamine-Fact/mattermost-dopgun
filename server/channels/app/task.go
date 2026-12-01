@@ -120,6 +120,56 @@ func (a *App) GetTasksForTeam(teamID string) ([]*model.Task, *model.AppError) {
 	return tasks, nil
 }
 
+// GetVisibleTasksForTeam lists the team's tasks as people see them: tasks of a section whose channel is archived stay
+// out until the channel is restored. Checks that must see every task (links, parents) use GetTasksForTeam.
+func (a *App) GetVisibleTasksForTeam(teamID string) ([]*model.Task, *model.AppError) {
+	tasks, appErr := a.GetTasksForTeam(teamID)
+	if appErr != nil {
+		return nil, appErr
+	}
+	sections, err := a.Srv().Store().Task().GetSectionsForTeam(teamID)
+	if err != nil {
+		return nil, taskStoreError("GetVisibleTasksForTeam", teamID, err)
+	}
+	hidden, appErr := a.archivedTaskSections(sections)
+	if appErr != nil {
+		return nil, appErr
+	}
+	return slices.DeleteFunc(tasks, func(t *model.Task) bool { return hidden[t.SectionId] }), nil
+}
+
+// archivedTaskSections returns the ids of the sections whose channel is archived or gone. Nothing is changed on
+// archive, so restoring the channel brings its section, tasks and stages back.
+func (a *App) archivedTaskSections(sections []*model.TaskSection) (map[string]bool, *model.AppError) {
+	hidden := map[string]bool{}
+	channelIDs := []string{}
+	for _, s := range sections {
+		if s.ChannelId != "" {
+			channelIDs = append(channelIDs, s.ChannelId)
+		}
+	}
+	if len(channelIDs) == 0 {
+		return hidden, nil
+	}
+	channels, err := a.Srv().Store().Channel().GetMany(channelIDs, false)
+	var nfErr *store.ErrNotFound
+	if err != nil && !errors.As(err, &nfErr) {
+		return nil, taskStoreError("archivedTaskSections", "", err)
+	}
+	live := map[string]bool{}
+	for _, c := range channels {
+		if c.DeleteAt == 0 {
+			live[c.Id] = true
+		}
+	}
+	for _, s := range sections {
+		if s.ChannelId != "" && !live[s.ChannelId] {
+			hidden[s.Id] = true
+		}
+	}
+	return hidden, nil
+}
+
 func (a *App) CreateTask(rctx request.CTX, task *model.Task, connectionID string) (*model.Task, *model.AppError) {
 	if appErr := a.RequireTasksEnabled(task.TeamId); appErr != nil {
 		return nil, appErr
@@ -632,7 +682,11 @@ func (a *App) GetTaskSectionsForTeam(teamID string) ([]*model.TaskSection, *mode
 	if err != nil {
 		return nil, taskStoreError("GetTaskSectionsForTeam", teamID, err)
 	}
-	return sections, nil
+	hidden, appErr := a.archivedTaskSections(sections)
+	if appErr != nil {
+		return nil, appErr
+	}
+	return slices.DeleteFunc(sections, func(s *model.TaskSection) bool { return hidden[s.Id] }), nil
 }
 
 func (a *App) CreateTaskSection(rctx request.CTX, section *model.TaskSection, connectionID string) (*model.TaskSection, *model.AppError) {

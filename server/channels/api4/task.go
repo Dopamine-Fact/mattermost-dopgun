@@ -144,7 +144,7 @@ func getTeamTasks(c *Context, w http.ResponseWriter, r *http.Request) {
 	if requireTaskTeamMember(c, c.Params.TeamId); c.Err != nil {
 		return
 	}
-	tasks, appErr := c.App.GetTasksForTeam(c.Params.TeamId)
+	tasks, appErr := c.App.GetVisibleTasksForTeam(c.Params.TeamId)
 	if appErr != nil {
 		c.Err = appErr
 		return

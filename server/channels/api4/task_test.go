@@ -830,3 +830,49 @@ func TestTaskRulesHardening(t *testing.T) {
 		CheckForbiddenStatus(t, resp)
 	})
 }
+
+func TestTeamTasksSkipArchivedChannels(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := Setup(t).InitBasic(t)
+	ctx := context.Background()
+	teamId := th.BasicTeam.Id
+	admin := th.SystemAdminClient
+	_, _, err := admin.PatchTeam(ctx, teamId, &model.TeamPatch{TasksEnabled: new(true), RevisionsEnabled: new(true)})
+	require.NoError(t, err)
+	channel := th.CreatePublicChannel(t)
+	section, _, err := admin.CreateTaskSection(ctx, &model.TaskSection{TeamId: teamId, Name: "Episode", ChannelId: channel.Id})
+	require.NoError(t, err)
+	archivedTask, _, err := admin.CreateTask(ctx, &model.Task{TeamId: teamId, SectionId: section.Id, Title: "in episode"})
+	require.NoError(t, err)
+	looseTask, _, err := admin.CreateTask(ctx, &model.Task{TeamId: teamId, Title: "loose"})
+	require.NoError(t, err)
+	listed := func() (taskIds, sectionIds []string) {
+		tasks, _, err := th.Client.GetTeamTasks(ctx, teamId)
+		require.NoError(t, err)
+		for _, x := range tasks {
+			taskIds = append(taskIds, x.Id)
+		}
+		sections, _, err := th.Client.GetTeamTaskSections(ctx, teamId)
+		require.NoError(t, err)
+		for _, x := range sections {
+			sectionIds = append(sectionIds, x.Id)
+		}
+		return
+	}
+
+	tasks, sections := listed()
+	require.ElementsMatch(t, []string{archivedTask.Id, looseTask.Id}, tasks)
+	require.Equal(t, []string{section.Id}, sections)
+
+	_, err = admin.DeleteChannel(ctx, channel.Id)
+	require.NoError(t, err)
+	tasks, sections = listed()
+	require.Equal(t, []string{looseTask.Id}, tasks)
+	require.Empty(t, sections)
+
+	_, _, err = admin.RestoreChannel(ctx, channel.Id)
+	require.NoError(t, err)
+	tasks, sections = listed()
+	require.ElementsMatch(t, []string{archivedTask.Id, looseTask.Id}, tasks)
+	require.Equal(t, []string{section.Id}, sections)
+}

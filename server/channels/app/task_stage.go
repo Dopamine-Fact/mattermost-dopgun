@@ -57,7 +57,15 @@ func (a *App) GetTaskStagesForTeam(teamID string) ([]*model.TaskStage, *model.Ap
 		return nil, appErr
 	}
 	deriveTeamTaskStages(stages, tasksByID(tasks))
-	return stages, nil
+	sections, err := a.Srv().Store().Task().GetSectionsForTeam(teamID)
+	if err != nil {
+		return nil, taskStoreError("GetTaskStagesForTeam", teamID, err)
+	}
+	hidden, appErr := a.archivedTaskSections(sections)
+	if appErr != nil {
+		return nil, appErr
+	}
+	return slices.DeleteFunc(stages, func(s *model.TaskStage) bool { return hidden[s.SectionId] }), nil
 }
 
 // deriveTeamTaskStages derives each section's run of stages; the store orders them by section, then SortOrder.
