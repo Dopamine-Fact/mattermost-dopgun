@@ -24,6 +24,7 @@ import Scrollbars from 'components/common/scrollbars';
 import MarkAllAsReadModal from 'components/mark_all_as_read_modal';
 import type {Props as MarkAllAsReadModalProps} from 'components/mark_all_as_read_modal';
 import SidebarCategory from 'components/sidebar/sidebar_category';
+import {SidebarCategoryHeader} from 'components/sidebar/sidebar_category_header';
 
 import {findNextUnreadChannelId} from 'utils/channel_utils';
 import {Constants, DraggingStates, DraggingStateTypes, ModalIdentifiers} from 'utils/constants';
@@ -46,6 +47,8 @@ const CalendarLink = makeAsyncComponent('CalendarLink', lazy(() => import('compo
 const UnreadChannelIndicator = makeAsyncComponent('UnreadChannelIndicator', lazy(() => import('../unread_channel_indicator')));
 const UnreadChannels = makeAsyncComponent('UnreadChannels', lazy(() => import('../unread_channels')));
 
+const APP_LINKS_ID = 'sidebar-app-links';
+
 type Props = WrappedComponentProps & {
     currentTeam?: Team;
     currentUserId: string;
@@ -62,6 +65,9 @@ type Props = WrappedComponentProps & {
     hasUnreadThreads: boolean;
     currentStaticPageId: string;
     staticPages: StaticPage[];
+
+    // The Dashboard to Calendar links above the categories are folded away.
+    appLinksCollapsed: boolean;
 
     handleOpenMoreDirectChannelsModal: (e: Event) => void;
     onDragStart: (initial: DragStart) => void;
@@ -91,6 +97,7 @@ type Props = WrappedComponentProps & {
         readAllMessages: (userId: string) => void;
         markAllInTeamAsRead: (userId: string, teamId: string) => void;
         setMarkAllAsReadWithoutConfirm: (userId: string, value: boolean) => void;
+        setAppLinksCollapsed: (userId: string, value: boolean) => void;
         openModal: <P>(modalData: ModalData<P>) => void;
     };
 };
@@ -509,6 +516,10 @@ export class SidebarList extends React.PureComponent<Props, State> {
         );
     };
 
+    toggleAppLinks = () => {
+        this.props.actions.setAppLinksCollapsed(this.props.currentUserId, !this.props.appLinksCollapsed);
+    };
+
     render() {
         const {categories} = this.props;
 
@@ -599,15 +610,30 @@ export class SidebarList extends React.PureComponent<Props, State> {
 
             // NOTE: id attribute added to temporarily support the desktop app's at-mention DOM scraping of the old sidebar
             <>
-                <DashboardLink/>
-                {!this.props.isProductRailShown && <GlobalThreadsLink/>}
-                <DraftsLink/>
-                <RecapsLink/>
-                <TasksLink/>
-                <StagesLink/>
-                <DailyReportsLink/>
-                <FileExplorerLink/>
-                <CalendarLink/>
+                <div className='SidebarChannelGroup'>
+                    <SidebarCategoryHeader
+                        controls={APP_LINKS_ID}
+                        displayName={this.props.intl.formatMessage({id: 'sidebar.app_links', defaultMessage: 'Shortcuts'})}
+                        isCollapsed={this.props.appLinksCollapsed}
+                        isCollapsible={true}
+                        muted={false}
+                        onClick={this.toggleAppLinks}
+                    />
+                </div>
+                <div
+                    id={APP_LINKS_ID}
+                    hidden={this.props.appLinksCollapsed}
+                >
+                    <DashboardLink/>
+                    {!this.props.isProductRailShown && <GlobalThreadsLink/>}
+                    <DraftsLink/>
+                    <RecapsLink/>
+                    <TasksLink/>
+                    <StagesLink/>
+                    <DailyReportsLink/>
+                    <FileExplorerLink/>
+                    <CalendarLink/>
+                </div>
                 <div
                     id='sidebar-left'
                     role='application'

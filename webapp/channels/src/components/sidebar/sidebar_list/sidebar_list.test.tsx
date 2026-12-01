@@ -10,7 +10,7 @@ import type {TeamType} from '@mattermost/types/teams';
 
 import {CategoryTypes} from 'mattermost-redux/constants/channel_categories';
 
-import {act, renderWithContext, screen} from 'tests/react_testing_utils';
+import {act, renderWithContext, screen, userEvent} from 'tests/react_testing_utils';
 import {DraggingStates, DraggingStateTypes} from 'utils/constants';
 import {TestHelper} from 'utils/test_helper';
 
@@ -151,6 +151,7 @@ describe('SidebarList', () => {
         categoryIdsHiddenByProductRail: new Set<string>(),
         currentStaticPageId: '',
         staticPages: [],
+        appLinksCollapsed: false,
         actions: {
             switchToChannelById: jest.fn(),
             switchToLhsStaticPage: jest.fn(),
@@ -166,6 +167,7 @@ describe('SidebarList', () => {
             readAllMessages: jest.fn(),
             markAllInTeamAsRead: jest.fn(),
             setMarkAllAsReadWithoutConfirm: jest.fn(),
+            setAppLinksCollapsed: jest.fn(),
             openModal: jest.fn(),
         },
     };
@@ -181,6 +183,47 @@ describe('SidebarList', () => {
         const sidebarRegion = screen.getByRole('application', {name: /channel sidebar region/i});
         const droppable = sidebarRegion.querySelector('#sidebar-droppable-categories');
         expect(droppable).toBeInTheDocument();
+    });
+
+    describe('app links toggle', () => {
+        const linkIds = ['DashboardLink', 'GlobalThreadsLink', 'TasksLink', 'StagesLink', 'DailyReportsLink', 'FileExplorerLink', 'CalendarLink'];
+
+        test('shows the links and asks to collapse them when expanded', async () => {
+            renderWithContext(
+                <SidebarListComponent
+                    {...baseProps}
+                    intl={intl}
+                />,
+            );
+
+            const toggle = screen.getByRole('button', {name: 'Shortcuts'});
+            expect(toggle).toHaveAttribute('aria-expanded', 'true');
+            expect(toggle).toHaveAttribute('aria-controls', 'sidebar-app-links');
+            linkIds.forEach((id) => expect(screen.getByTestId(id)).toBeVisible());
+
+            await userEvent.click(toggle);
+            expect(baseProps.actions.setAppLinksCollapsed).toHaveBeenCalledWith('current_user_id', true);
+        });
+
+        test('hides the links and asks to expand them when collapsed', async () => {
+            const setAppLinksCollapsed = jest.fn();
+            renderWithContext(
+                <SidebarListComponent
+                    {...baseProps}
+                    actions={{...baseProps.actions, setAppLinksCollapsed}}
+                    appLinksCollapsed={true}
+                    intl={intl}
+                />,
+            );
+
+            const toggle = screen.getByRole('button', {name: 'Shortcuts'});
+            expect(toggle).toHaveAttribute('aria-expanded', 'false');
+            linkIds.forEach((id) => expect(screen.getByTestId(id)).not.toBeVisible());
+            expect(screen.getByRole('application', {name: /channel sidebar region/i})).toBeVisible();
+
+            await userEvent.click(toggle);
+            expect(setAppLinksCollapsed).toHaveBeenCalledWith('current_user_id', false);
+        });
     });
 
     test('should close sidebar on mobile when channel is selected (ie. changed)', () => {

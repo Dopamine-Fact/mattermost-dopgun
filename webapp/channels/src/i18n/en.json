@@ -33347,6 +33347,10 @@
     "defaultMessage": "Recent Mentions",
     "description": "Menu item in the mobile right sidebar menu that opens the list of recent @-mentions of the user."
   },
+  "sidebar.app_links": {
+    "defaultMessage": "Shortcuts",
+    "description": "Header of the collapsible block of app links (Dashboard, Threads, Tasks, Stages, Daily reports, Files, Calendar) above the channel categories in the sidebar; also the button's accessible name."
+  },
   "sidebar.createDirectMessage": {
     "defaultMessage": "Write a direct message",
     "description": "Tooltip and accessible label of the + button on the Direct Messages sidebar category that opens the new direct message dialog."

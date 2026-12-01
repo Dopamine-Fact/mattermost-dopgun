@@ -109,6 +109,7 @@ function mapStateToProps(state: GlobalState) {
         categoryIdsHiddenByProductRail: getCategoryIdsHiddenByProductRail(state),
         currentStaticPageId: getCurrentStaticPageId(state),
         staticPages: getVisibleStaticPages(state),
+        appLinksCollapsed: getPreference(state, Preferences.CATEGORY_SIDEBAR_SETTINGS, Preferences.APP_LINKS_COLLAPSED, 'false') === 'true',
     };
 }
 
@@ -117,6 +118,16 @@ function mapDispatchToProps(dispatch: Dispatch) {
         const preference: PreferenceType = {
             category: Preferences.CATEGORY_SHORTCUT_ACTIONS,
             name: Preferences.MARK_ALL_READ_WITHOUT_CONFIRM,
+            user_id: userId,
+            value: String(value),
+        };
+        return savePreferences(userId, [preference]);
+    };
+
+    const setAppLinksCollapsed = (userId: string, value: boolean) => {
+        const preference: PreferenceType = {
+            category: Preferences.CATEGORY_SIDEBAR_SETTINGS,
+            name: Preferences.APP_LINKS_COLLAPSED,
             user_id: userId,
             value: String(value),
         };
@@ -137,6 +148,7 @@ function mapDispatchToProps(dispatch: Dispatch) {
             readAllMessages,
             markAllInTeamAsRead,
             setMarkAllAsReadWithoutConfirm,
+            setAppLinksCollapsed,
             openModal,
         }, dispatch),
     };

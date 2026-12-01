@@ -33,6 +33,7 @@ type Props = StaticProps & {
     dragHandleProps?: DraggableProvidedDragHandleProps | null;
     isCollapsed: boolean;
     isCollapsible: boolean;
+    controls?: string;
     isDragging?: boolean;
     isDraggingOver?: boolean;
     isManaged?: boolean;
@@ -42,6 +43,7 @@ type Props = StaticProps & {
 
 export const SidebarCategoryHeader = React.forwardRef(({
     children,
+    controls,
     displayName,
     dragHandleProps,
     isCollapsed,
@@ -70,6 +72,7 @@ export const SidebarCategoryHeader = React.forwardRef(({
                 aria-label={displayName}
                 onClick={onClick}
                 aria-expanded={!isCollapsed}
+                aria-controls={controls}
             >
                 <i
                     className={classNames('icon icon-chevron-down', {
