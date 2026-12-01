@@ -62,7 +62,7 @@ import type {
 import type {ContentFlaggingConfig} from '@mattermost/types/content_flagging';
 import type {Department, DepartmentCreate, DepartmentPatch, Rank, RankCreate, RankPatch} from '@mattermost/types/custom_roles';
 import type {DailyReport} from '@mattermost/types/daily_reports';
-import type {DriveChatFileSort, DriveItem, DriveListing, DriveShares, TeamFilesFolder, TeamFilesLayout} from '@mattermost/types/drive';
+import type {DropboxConnectionStatus, DropboxEntry, DropboxListing, DriveChatFileSort, DriveItem, DriveListing, DriveShares, TeamFilesFolder, TeamFilesLayout} from '@mattermost/types/drive';
 import type {
     DataRetentionCustomPolicies,
     CreateDataRetentionCustomPolicy,
@@ -5323,6 +5323,59 @@ export default class Client4 {
 
     setDriveShares = (channelId: string, itemId: string, teamIds: string[]) => {
         return this.doFetch<DriveShares>(`${this.getDriveRoute(channelId)}/shares`, {method: 'put', body: JSON.stringify({item_id: itemId, team_ids: teamIds})});
+    };
+
+    // Dropbox integration
+    getDropboxConnections = () => {
+        return this.doFetch<DropboxConnectionStatus[]>(`${this.getBaseRoute()}/dropbox/connections`, {method: 'get'});
+    };
+
+    setDropboxRootPath = (teamId: string, rootPath: string) => {
+        return this.doFetch<DropboxConnectionStatus>(`${this.getBaseRoute()}/dropbox/connections/${teamId}`, {method: 'patch', body: JSON.stringify({root_path: rootPath})});
+    };
+
+    deleteDropboxConnection = (teamId: string) => {
+        return this.doFetch<StatusOK>(`${this.getBaseRoute()}/dropbox/connections/${teamId}`, {method: 'delete'});
+    };
+
+    getDropboxConnectUrl = (teamId: string) => {
+        return `${this.getBaseRoute()}/dropbox/oauth/connect${buildQueryString({team_id: teamId})}`;
+    };
+
+    listDropbox = (teamId: string, path: string) => {
+        return this.doFetch<DropboxListing>(`${this.getTeamRoute(teamId)}/dropbox/items${buildQueryString({path})}`, {method: 'get'});
+    };
+
+    getDropboxLink = (teamId: string, path: string) => {
+        return this.doFetch<{link: string}>(`${this.getTeamRoute(teamId)}/dropbox/link${buildQueryString({path})}`, {method: 'get'});
+    };
+
+    createDropboxFolder = (teamId: string, path: string, name: string) => {
+        return this.doFetch<DropboxEntry>(`${this.getTeamRoute(teamId)}/dropbox/folders`, {method: 'post', body: JSON.stringify({path, name})});
+    };
+
+    renameDropboxItem = (teamId: string, path: string, name: string) => {
+        return this.doFetch<DropboxEntry>(`${this.getTeamRoute(teamId)}/dropbox/items`, {method: 'patch', body: JSON.stringify({path, name})});
+    };
+
+    deleteDropboxItems = (teamId: string, paths: string[]) => {
+        return this.doFetch<StatusOK>(`${this.getTeamRoute(teamId)}/dropbox/delete`, {method: 'post', body: JSON.stringify({paths})});
+    };
+
+    startDropboxUpload = (teamId: string, path: string, name: string, size: number) => {
+        return this.doFetch<{upload_id: string}>(`${this.getTeamRoute(teamId)}/dropbox/uploads`, {method: 'post', body: JSON.stringify({path, name, size})});
+    };
+
+    appendDropboxUpload = (teamId: string, uploadId: string, offset: number, chunk: Blob) => {
+        return this.doFetch<StatusOK>(`${this.getTeamRoute(teamId)}/dropbox/uploads/${uploadId}${buildQueryString({offset})}`, {
+            method: 'post',
+            headers: {'Content-Type': 'application/octet-stream'},
+            body: chunk,
+        });
+    };
+
+    finishDropboxUpload = (teamId: string, uploadId: string) => {
+        return this.doFetch<DropboxEntry>(`${this.getTeamRoute(teamId)}/dropbox/uploads/${uploadId}/finish`, {method: 'post'});
     };
 
     getTeamFilesLayout = (teamId: string) => {
