@@ -503,6 +503,19 @@ describe('Actions.Channels', () => {
         }
     });
 
+    it('deleteChannel permanently', async () => {
+        const channelId = TestHelper.generateId();
+        const scope = nock(Client4.getBaseRoute()).
+            delete(`/channels/${channelId}`).
+            query({permanent: 'true'}).
+            reply(200, OK_RESPONSE);
+
+        const result = await store.dispatch(Actions.deleteChannel(channelId, true));
+
+        expect(result).toEqual({data: true});
+        expect(scope.isDone()).toBe(true);
+    });
+
     it('unarchiveChannel', async () => {
         const secondClient = TestHelper.createClient4();
 

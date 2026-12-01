@@ -4342,6 +4342,21 @@ func TestPermanentDeleteChannel(t *testing.T) {
 		require.Error(t, err)
 		CheckBadRequestStatus(t, resp)
 	}, "Permanent deletion with EnableAPIChannelDeletion set")
+
+	t.Run("Team files channel cannot be permanently deleted", func(t *testing.T) {
+		filesChannel := th.CreatePrivateChannel(t)
+		team := *th.BasicTeam
+		team.FilesChannelId = filesChannel.Id
+		_, err := th.App.Srv().Store().Team().Update(&team)
+		require.NoError(t, err)
+
+		resp, err := th.SystemAdminClient.PermanentDeleteChannel(context.Background(), filesChannel.Id)
+		require.Error(t, err)
+		CheckBadRequestStatus(t, resp)
+		CheckErrorID(t, err, "api.channel.delete_channel.files_channel.app_error")
+		_, appErr := th.App.GetChannel(th.Context, filesChannel.Id)
+		require.Nil(t, appErr)
+	})
 }
 
 func TestUpdateChannelPrivacy(t *testing.T) {

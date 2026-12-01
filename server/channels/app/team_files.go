@@ -62,6 +62,11 @@ func (a *App) teamFilesTeam(channel *model.Channel) *model.Team {
 	return team
 }
 
+// IsTeamFilesChannel reports whether channel holds its team's files template folders.
+func (a *App) IsTeamFilesChannel(channel *model.Channel) bool {
+	return a.teamFilesTeam(channel) != nil
+}
+
 // teamFilesFolders parses a team's stored template; a broken one counts as none (it was validated when saved).
 func teamFilesFolders(team *model.Team) []*model.TeamFilesFolder {
 	folders, appErr := model.ParseTeamFilesTemplate(team.FilesTemplate)

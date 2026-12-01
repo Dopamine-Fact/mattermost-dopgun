@@ -2674,6 +2674,13 @@ const AdminDefinition: AdminDefinitionType = {
                         },
                         {
                             type: 'bool',
+                            key: 'ServiceSettings.EnableAPIChannelDeletion',
+                            label: defineMessage({id: 'admin.team.enableAPIChannelDeletionTitle', defaultMessage: 'Enable permanent channel deletion:'}),
+                            help_text: defineMessage({id: 'admin.team.enableAPIChannelDeletionDescription', defaultMessage: 'When true, system admins can permanently delete channels from User Management > Channels, and the API accepts permanent channel deletion. A deleted channel, its messages, files and tasks cannot be recovered.'}),
+                            isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.USERS_AND_TEAMS)),
+                        },
+                        {
+                            type: 'bool',
                             key: 'TeamSettings.EnableJoinLeaveMessageByDefault',
                             label: defineMessage({id: 'admin.team.enableJoinLeaveMessageTitle', defaultMessage: 'Enable join/leave messages by default:'}),
                             help_text: defineMessage({id: 'admin.team.enableJoinLeaveMessageDescription', defaultMessage: 'Choose the default configuration of system messages displayed when users join or leave channels. Users can override this default by configuring Join/Leave messages in Account Settings > Advanced.'}),

@@ -4,7 +4,7 @@
 import React, {type JSX} from 'react';
 import {FormattedMessage, defineMessage} from 'react-intl';
 
-import {ArchiveArrowUpOutlineIcon, ArchiveOutlineIcon} from '@mattermost/compass-icons/components';
+import {ArchiveArrowUpOutlineIcon, ArchiveOutlineIcon, TrashCanOutlineIcon} from '@mattermost/compass-icons/components';
 import {AdminPanelFooter} from '@mattermost/compass-ui/components/admin-panel-footer';
 import {Button} from '@mattermost/compass-ui/components/button';
 import {Icon} from '@mattermost/compass-ui/components/icon';
@@ -21,10 +21,14 @@ interface ChannelProfileProps {
     onToggleArchive?: () => void;
     isArchived: boolean;
     isDisabled?: boolean;
+    onDelete?: () => void;
+
+    // Set when the channel can't be permanently deleted; shown under the profile and disables the button.
+    deleteDisabledReason?: React.ReactNode;
 }
 
 export const ChannelProfile = (props: ChannelProfileProps): JSX.Element => {
-    const {team, channel, isArchived, isDisabled} = props;
+    const {team, channel, isArchived, isDisabled, onDelete, deleteDisabledReason} = props;
 
     const archiveBtn = isArchived ?
         defineMessage({id: 'admin.channel_settings.channel_details.unarchiveChannel', defaultMessage: 'Unarchive Channel'}) :
@@ -59,7 +63,7 @@ export const ChannelProfile = (props: ChannelProfileProps): JSX.Element => {
             subtitle={defineMessage({id: 'admin.channel_settings.channel_detail.profileDescription', defaultMessage: 'Summary of the channel, including the channel name.'})}
             footer={
                 <AdminPanelFooter
-                    leftActions={
+                    leftActions={<>
                         <Button
                             type='button'
                             emphasis='secondary'
@@ -74,7 +78,23 @@ export const ChannelProfile = (props: ChannelProfileProps): JSX.Element => {
                         >
                             <FormattedMessage {...archiveBtn}/>
                         </Button>
-                    }
+                        {onDelete && (
+                            <Button
+                                type='button'
+                                emphasis='secondary'
+                                destructive={true}
+                                disabled={isDisabled || Boolean(deleteDisabledReason)}
+                                onClick={onDelete}
+                                leadingIcon={<Icon glyph={<TrashCanOutlineIcon/>}/>}
+                                data-testid='deleteChannelButton'
+                            >
+                                <FormattedMessage
+                                    id='admin.channel_settings.channel_details.deleteChannel'
+                                    defaultMessage='Delete Channel'
+                                />
+                            </Button>
+                        )}
+                    </>}
                 />
             }
         >
@@ -100,6 +120,14 @@ export const ChannelProfile = (props: ChannelProfileProps): JSX.Element => {
                     {team?.display_name}
                 </div>
                 {sharedBlock}
+                {onDelete && deleteDisabledReason && (
+                    <div
+                        className='channel-delete-note'
+                        data-testid='deleteChannelDisabledReason'
+                    >
+                        {deleteDisabledReason}
+                    </div>
+                )}
             </div>
         </AdminPanel>
     );

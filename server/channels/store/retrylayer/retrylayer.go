@@ -1652,6 +1652,27 @@ func (s *RetryLayerCanvasStore) GetState(channelID string, afterSeq int64) (*mod
 
 }
 
+func (s *RetryLayerCanvasStore) PermanentDeleteByChannel(channelID string) error {
+
+	tries := 0
+	for {
+		err := s.CanvasStore.PermanentDeleteByChannel(channelID)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
 func (s *RetryLayerCanvasStore) Save(canvas *model.Canvas) (*model.Canvas, error) {
 
 	tries := 0
@@ -17827,6 +17848,27 @@ func (s *RetryLayerTaskStore) GetStagesForTeam(teamId string) ([]*model.TaskStag
 	tries := 0
 	for {
 		result, err := s.TaskStore.GetStagesForTeam(teamId)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerTaskStore) PermanentDeleteSection(id string) ([]string, error) {
+
+	tries := 0
+	for {
+		result, err := s.TaskStore.PermanentDeleteSection(id)
 		if err == nil {
 			return result, nil
 		}

@@ -243,6 +243,9 @@ func (s *SqlDriveItemStore) PermanentDelete(ids []string) error {
 	if len(ids) == 0 {
 		return nil
 	}
+	if _, err := s.GetMaster().ExecBuilder(s.getQueryBuilder().Delete("DriveShares").Where(sq.Eq{"ItemId": ids})); err != nil {
+		return errors.Wrap(err, "failed to delete DriveShares")
+	}
 	if _, err := s.GetMaster().ExecBuilder(s.getQueryBuilder().Delete("DriveItems").Where(sq.Eq{"Id": ids})); err != nil {
 		return errors.Wrap(err, "failed to delete DriveItems")
 	}
@@ -250,6 +253,10 @@ func (s *SqlDriveItemStore) PermanentDelete(ids []string) error {
 }
 
 func (s *SqlDriveItemStore) PermanentDeleteByChannel(channelID string) error {
+	if _, err := s.GetMaster().ExecBuilder(s.getQueryBuilder().Delete("DriveShares").
+		Where(sq.Expr("ItemId IN (SELECT Id FROM DriveItems WHERE ChannelId = ?)", channelID))); err != nil {
+		return errors.Wrapf(err, "failed to delete DriveShares for channel_id=%s", channelID)
+	}
 	if _, err := s.GetMaster().ExecBuilder(s.getQueryBuilder().Delete("DriveItems").Where(sq.Eq{"ChannelId": channelID})); err != nil {
 		return errors.Wrapf(err, "failed to delete DriveItems for channel_id=%s", channelID)
 	}

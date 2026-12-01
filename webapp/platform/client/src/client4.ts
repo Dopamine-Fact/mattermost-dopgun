@@ -1864,9 +1864,9 @@ export default class Client4 {
         );
     };
 
-    deleteChannel = (channelId: string) => {
+    deleteChannel = (channelId: string, permanent = false) => {
         return this.doFetch<StatusOK>(
-            `${this.getChannelRoute(channelId)}`,
+            `${this.getChannelRoute(channelId)}${permanent ? '?permanent=true' : ''}`,
             {method: 'delete'},
         );
     };

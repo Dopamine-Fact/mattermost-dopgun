@@ -3917,6 +3917,14 @@ func (a *App) PermanentDeleteChannel(rctx request.CTX, channel *model.Channel) *
 		return appErr
 	}
 
+	if appErr := a.permanentDeleteChannelTasks(rctx, channel.Id); appErr != nil {
+		return appErr
+	}
+
+	if err := a.Srv().Store().Canvas().PermanentDeleteByChannel(channel.Id); err != nil {
+		return model.NewAppError("PermanentDeleteChannel", "app.channel.permanent_delete.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
+	}
+
 	deleteAt := model.GetMillis()
 
 	if nErr := a.Srv().Store().Channel().PermanentDelete(rctx, channel.Id); nErr != nil {

@@ -102,6 +102,24 @@ func (_m *CanvasStore) GetState(channelID string, afterSeq int64) (*model.Canvas
 	return r0, r1
 }
 
+// PermanentDeleteByChannel provides a mock function with given fields: channelID
+func (_m *CanvasStore) PermanentDeleteByChannel(channelID string) error {
+	ret := _m.Called(channelID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PermanentDeleteByChannel")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(string) error); ok {
+		r0 = rf(channelID)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // Save provides a mock function with given fields: canvas
 func (_m *CanvasStore) Save(canvas *model.Canvas) (*model.Canvas, error) {
 	ret := _m.Called(canvas)

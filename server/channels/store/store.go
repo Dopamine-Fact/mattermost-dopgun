@@ -1232,6 +1232,8 @@ type TaskStore interface {
 	GetSectionByChannel(channelId string) (*model.TaskSection, error)
 	UpdateSection(section *model.TaskSection) (*model.TaskSection, error)
 	DeleteSection(id string) error
+	// PermanentDeleteSection removes the section with its tasks, comments, video versions and stages; returns the deleted task ids.
+	PermanentDeleteSection(id string) ([]string, error)
 	SaveSectionVideo(video *model.TaskSectionVideo) (*model.TaskSectionVideo, error)
 	GetSectionVideos(sectionId string) ([]*model.TaskSectionVideo, error)
 	SaveStage(stage *model.TaskStage) (*model.TaskStage, error)
@@ -1254,6 +1256,7 @@ type CanvasStore interface {
 	AppendUpdate(channelID, userID string, data []byte) (int64, error)
 	GetState(channelID string, afterSeq int64) (*model.CanvasState, error)
 	SaveSnapshot(channelID string, data []byte, uptoSeq int64) (bool, error)
+	PermanentDeleteByChannel(channelID string) error
 }
 
 type DailyReportStore interface {
