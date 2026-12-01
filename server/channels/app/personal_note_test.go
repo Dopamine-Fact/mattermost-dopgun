@@ -64,6 +64,22 @@ func TestCheckNoteReminders(t *testing.T) {
 		require.Zero(t, reminderPosts(th.BasicUser2, note.Id))
 	})
 
+	t.Run("tagged users get the reminder too, unless they left the team", func(t *testing.T) {
+		left := th.CreateUser(t)
+		th.LinkUserToTeam(t, left, th.BasicTeam)
+		note := dueNote(th.BasicUser, "Tagged")
+		note.TaggedUserIds = model.StringArray{th.BasicUser2.Id, left.Id}
+		_, err := th.App.Srv().Store().PersonalNote().Update(note)
+		require.NoError(t, err)
+		require.Nil(t, th.App.RemoveUserFromTeam(th.Context, teamID, left.Id, ""))
+
+		th.App.CheckNoteReminders(th.Context)
+		require.Equal(t, 1, reminderPosts(th.BasicUser, note.Id))
+		require.Equal(t, 1, reminderPosts(th.BasicUser2, note.Id))
+		require.Zero(t, reminderPosts(left, note.Id))
+		require.Zero(t, remindAt(note.Id))
+	})
+
 	t.Run("future reminder is left alone", func(t *testing.T) {
 		note, err := th.App.Srv().Store().PersonalNote().Save(&model.PersonalNote{
 			TeamId: teamID, UserId: th.BasicUser.Id, Title: "later", Date: "2099-01-01",

@@ -8,6 +8,7 @@ import {FormattedMessage, useIntl} from 'react-intl';
 import {LockOutlineIcon} from '@mattermost/compass-icons/components';
 import type {PersonalNote} from '@mattermost/types/personal_notes';
 
+import {NoteTagAvatars} from './note_tags';
 import {getNoteColorStyle} from './note_utils';
 
 type Props = {
@@ -63,6 +64,7 @@ const UndatedList = ({notes, currentUserId, ownerName, onOpen, onToggleDone}: Pr
                                 </button>
                                 {note.visibility === 'private' && <LockOutlineIcon size={14}/>}
                                 {!own && <span className='PersonalNotes__owner'>{ownerName(note.user_id)}</span>}
+                                <NoteTagAvatars userIds={note.tagged_user_ids}/>
                             </li>
                         );
                     })}

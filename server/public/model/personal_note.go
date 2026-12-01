@@ -19,6 +19,7 @@ const (
 
 	PersonalNoteNoReminder       = -1
 	PersonalNoteRemindMaxMinutes = 10080
+	PersonalNoteMaxTaggedUsers   = 20
 	// PersonalNoteAllDayHour is the local hour an all-day note's reminder counts back from.
 	PersonalNoteAllDayHour = 9
 )
@@ -39,17 +40,20 @@ type PersonalNote struct {
 	DoneAt        int64  `json:"done_at"`
 	CreateAt      int64  `json:"create_at"`
 	UpdateAt      int64  `json:"update_at"`
+	// TaggedUserIds are team members the note is about: they see it and get its reminder too. Never the owner.
+	TaggedUserIds StringArray `json:"tagged_user_ids"`
 }
 
 type PersonalNotePatch struct {
-	Title         *string `json:"title"`
-	Message       *string `json:"message"`
-	Color         *string `json:"color"`
-	Visibility    *string `json:"visibility"`
-	Date          *string `json:"date"`
-	Time          *string `json:"time"`
-	RemindMinutes *int    `json:"remind_minutes"`
-	Done          *bool   `json:"done"`
+	Title         *string   `json:"title"`
+	Message       *string   `json:"message"`
+	Color         *string   `json:"color"`
+	Visibility    *string   `json:"visibility"`
+	Date          *string   `json:"date"`
+	Time          *string   `json:"time"`
+	RemindMinutes *int      `json:"remind_minutes"`
+	Done          *bool     `json:"done"`
+	TaggedUserIds *[]string `json:"tagged_user_ids"`
 }
 
 func (n *PersonalNote) Auditable() map[string]any {
@@ -70,6 +74,9 @@ func (n *PersonalNote) PreSave() {
 		n.Visibility = PersonalNoteVisibilityPrivate
 	}
 	n.Title = strings.TrimSpace(n.Title)
+	if n.TaggedUserIds == nil {
+		n.TaggedUserIds = StringArray{}
+	}
 	n.CreateAt = GetMillis()
 	n.UpdateAt = n.CreateAt
 }
@@ -100,6 +107,12 @@ func (n *PersonalNote) Patch(p *PersonalNotePatch) {
 	}
 	if p.RemindMinutes != nil {
 		n.RemindMinutes = *p.RemindMinutes
+	}
+	if p.TaggedUserIds != nil {
+		n.TaggedUserIds = StringArray(*p.TaggedUserIds)
+		if n.TaggedUserIds == nil {
+			n.TaggedUserIds = StringArray{}
+		}
 	}
 	if p.Done != nil {
 		if !*p.Done {
@@ -153,6 +166,16 @@ func (n *PersonalNote) IsValid() *AppError {
 	}
 	if n.RemindMinutes != PersonalNoteNoReminder && (n.Date == "" || n.RemindMinutes < 0 || n.RemindMinutes > PersonalNoteRemindMaxMinutes) {
 		return invalid("remind_minutes")
+	}
+	if len(n.TaggedUserIds) > PersonalNoteMaxTaggedUsers {
+		return invalid("tagged_user_ids")
+	}
+	seen := make(map[string]bool, len(n.TaggedUserIds))
+	for _, id := range n.TaggedUserIds {
+		if !IsValidId(id) || id == n.UserId || seen[id] {
+			return invalid("tagged_user_ids")
+		}
+		seen[id] = true
 	}
 	return nil
 }

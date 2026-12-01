@@ -22,7 +22,7 @@ func newSqlPersonalNoteStore(sqlStore *SqlStore) store.PersonalNoteStore {
 }
 
 var personalNoteColumns = []string{"Id", "TeamId", "UserId", "Title", "Message", "Color", "Visibility", "Date", "Time",
-	"RemindMinutes", "RemindAt", "DoneAt", "CreateAt", "UpdateAt"}
+	"RemindMinutes", "RemindAt", "DoneAt", "CreateAt", "UpdateAt", "TaggedUserIds"}
 
 func (s *SqlPersonalNoteStore) selectNotes() sq.SelectBuilder {
 	cols := make([]string, len(personalNoteColumns))
@@ -39,11 +39,14 @@ func (s *SqlPersonalNoteStore) Save(n *model.PersonalNote) (*model.PersonalNote,
 	if err := n.IsValid(); err != nil {
 		return nil, err
 	}
+	if n.TaggedUserIds == nil {
+		n.TaggedUserIds = model.StringArray{}
+	}
 	_, err := s.GetMaster().ExecBuilder(s.getQueryBuilder().
 		Insert("PersonalNotes").
 		Columns(personalNoteColumns...).
 		Values(n.Id, n.TeamId, n.UserId, n.Title, n.Message, n.Color, n.Visibility, n.Date, n.Time,
-			n.RemindMinutes, n.RemindAt, n.DoneAt, n.CreateAt, n.UpdateAt))
+			n.RemindMinutes, n.RemindAt, n.DoneAt, n.CreateAt, n.UpdateAt, n.TaggedUserIds))
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to save PersonalNote with id=%s", n.Id)
 	}
@@ -65,6 +68,9 @@ func (s *SqlPersonalNoteStore) Update(n *model.PersonalNote) (*model.PersonalNot
 	if err := n.IsValid(); err != nil {
 		return nil, err
 	}
+	if n.TaggedUserIds == nil {
+		n.TaggedUserIds = model.StringArray{}
+	}
 	res, err := s.GetMaster().ExecBuilder(s.getQueryBuilder().
 		Update("PersonalNotes").
 		Set("Title", n.Title).
@@ -76,6 +82,7 @@ func (s *SqlPersonalNoteStore) Update(n *model.PersonalNote) (*model.PersonalNot
 		Set("RemindMinutes", n.RemindMinutes).
 		Set("RemindAt", n.RemindAt).
 		Set("DoneAt", n.DoneAt).
+		Set("TaggedUserIds", n.TaggedUserIds).
 		Set("UpdateAt", n.UpdateAt).
 		Where(sq.Eq{"Id": n.Id}))
 	if err != nil {
@@ -95,14 +102,16 @@ func (s *SqlPersonalNoteStore) Delete(id string) error {
 }
 
 func (s *SqlPersonalNoteStore) GetForTeam(teamID, userID string, opts store.PersonalNoteListOptions) ([]*model.PersonalNote, error) {
-	visible := sq.Or{sq.Eq{"PersonalNotes.UserId": userID}}
+	// Notes userID is tagged on count as theirs, even private ones and with OnlyMine.
+	var shared sq.Sqlizer = sq.Expr("PersonalNotes.TaggedUserIds @> jsonb_build_array(?::text)", userID)
 	if !opts.OnlyMine {
-		visible = append(visible, sq.And{
-			sq.Eq{"PersonalNotes.Visibility": model.PersonalNoteVisibilityTeam},
-			sq.Expr(`EXISTS (SELECT 1 FROM TeamMembers tm JOIN Users u ON u.Id = tm.UserId
-				WHERE tm.TeamId = PersonalNotes.TeamId AND tm.UserId = PersonalNotes.UserId AND tm.DeleteAt = 0 AND u.DeleteAt = 0)`),
-		})
+		shared = sq.Or{sq.Eq{"PersonalNotes.Visibility": model.PersonalNoteVisibilityTeam}, shared}
 	}
+	visible := sq.Or{sq.Eq{"PersonalNotes.UserId": userID}, sq.And{
+		shared,
+		sq.Expr(`EXISTS (SELECT 1 FROM TeamMembers tm JOIN Users u ON u.Id = tm.UserId
+			WHERE tm.TeamId = PersonalNotes.TeamId AND tm.UserId = PersonalNotes.UserId AND tm.DeleteAt = 0 AND u.DeleteAt = 0)`),
+	}}
 	q := s.selectNotes().Where(sq.Eq{"PersonalNotes.TeamId": teamID}).Where(visible)
 	if opts.Undated {
 		q = q.Where(sq.Eq{"PersonalNotes.Date": ""}).OrderBy("(PersonalNotes.DoneAt = 0) DESC", "PersonalNotes.CreateAt DESC")

@@ -1,0 +1,1 @@
+ALTER TABLE PersonalNotes DROP COLUMN IF EXISTS TaggedUserIds;

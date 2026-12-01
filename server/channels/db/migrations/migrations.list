@@ -541,3 +541,5 @@ channels/db/migrations/postgres/000272_add_personal_note_color.down.sql
 channels/db/migrations/postgres/000272_add_personal_note_color.up.sql
 channels/db/migrations/postgres/000273_systems_value_text.down.sql
 channels/db/migrations/postgres/000273_systems_value_text.up.sql
+channels/db/migrations/postgres/000274_add_personal_note_tagged_users.down.sql
+channels/db/migrations/postgres/000274_add_personal_note_tagged_users.up.sql
