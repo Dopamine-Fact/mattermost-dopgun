@@ -70,6 +70,12 @@ const TeamFilesTemplate = ({teamId}: Props) => {
                     defaultMessage='A JSON list of top folders: name, description, children, kind ("library", "projects", "production" for episode channels, "channels" for all channels) and access ("admin" hides the folder from everyone but admins, "read" lets only admins write). Leave it empty for no template.'
                 />
             </p>
+            <p className='TeamFilesTemplate__help'>
+                <FormattedMessage
+                    id='general_tab.filesTemplate.dropbox'
+                    defaultMessage='Use the "dropbox" kind to show the team’s connected Dropbox folder.'
+                />
+            </p>
             <textarea
                 id='teamFilesTemplate'
                 className='form-control TeamFilesTemplate__text'
