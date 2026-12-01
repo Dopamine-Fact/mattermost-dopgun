@@ -601,6 +601,14 @@
             min-height: 64px;
             resize: vertical;
         }
+
+        // Files dragged over the composer drop here (use_file_drop).
+        &--dropping {
+            border-radius: var(--radius-s);
+            background: rgba(var(--button-bg-rgb), 0.08);
+            outline: 2px dashed var(--button-bg);
+            outline-offset: 4px;
+        }
     }
 
     &__pending {
@@ -622,6 +630,11 @@
         label {
             margin: 0;
             cursor: pointer;
+
+            // Bootstrap's input[type="file"] {display: block} beats [hidden]; shown, the input pushed the paperclip out of view.
+            input {
+                display: none;
+            }
         }
     }
 }

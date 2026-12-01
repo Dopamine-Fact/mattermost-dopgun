@@ -132,6 +132,27 @@ describe('TaskComments', () => {
         expect(screen.queryByText('notes.txt')).not.toBeInTheDocument();
     });
 
+    test('files dropped on the comment box join the ones picked with the button', async () => {
+        jest.spyOn(Client4, 'getTaskComments').mockResolvedValue([]);
+        const create = jest.spyOn(Client4, 'createTaskComment').mockResolvedValue(comment('c3', 'me'));
+        renderComments();
+
+        const picked = new File(['x'], 'picked.txt', {type: 'text/plain'});
+        fireEvent.change(screen.getByLabelText('Attach files'), {target: {files: [picked]}});
+
+        const form = screen.getByRole('textbox', {name: 'Comment'}).closest('form')!;
+        const dropped = new File(['y'], 'dropped.png', {type: 'image/png'});
+        const dataTransfer = {types: ['Files'], files: [dropped], items: []};
+        fireEvent.dragEnter(form, {dataTransfer});
+        expect(form).toHaveClass('TaskComments__composer--dropping');
+        fireEvent.drop(form, {dataTransfer});
+        expect(form).not.toHaveClass('TaskComments__composer--dropping');
+        expect(screen.getByText('dropped.png')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', {name: 'Send'}));
+        await waitFor(() => expect(create).toHaveBeenCalledWith('task1', '', [picked, dropped]));
+    });
+
     test('shows the server error and keeps the draft', async () => {
         jest.spyOn(Client4, 'getTaskComments').mockResolvedValue([]);
         jest.spyOn(Client4, 'createTaskComment').mockRejectedValue(new Error('A comment can have at most 10 files.'));
