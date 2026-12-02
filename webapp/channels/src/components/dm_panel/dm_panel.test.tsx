@@ -4,7 +4,10 @@
 import React from 'react';
 
 import type {Channel} from '@mattermost/types/channels';
+import type {Department} from '@mattermost/types/custom_roles';
 
+import {UserTypes} from 'mattermost-redux/action_types';
+import {createDirectChannel, favoriteChannel, unfavoriteChannel} from 'mattermost-redux/actions/channels';
 import {Client4} from 'mattermost-redux/client';
 import {CategoryTypes} from 'mattermost-redux/constants/channel_categories';
 
@@ -12,9 +15,10 @@ import {openModal} from 'actions/views/modals';
 import {getDisplayedChannels} from 'selectors/views/channel_sidebar';
 
 import MoreDirectChannels from 'components/more_direct_channels';
+import {refreshTeamDepartments} from 'components/profile_popover/use_custom_roles';
 import {getSidebarDisplayedChannels, getVisibleSidebarCategories} from 'components/sidebar/sidebar_list';
 
-import {fireEvent, renderWithContext, screen} from 'tests/react_testing_utils';
+import {act, fireEvent, renderWithContext, screen, waitFor} from 'tests/react_testing_utils';
 import {getHistory} from 'utils/browser_history';
 import {ModalIdentifiers, WindowSizes} from 'utils/constants';
 import {TestHelper} from 'utils/test_helper';
@@ -22,6 +26,13 @@ import {TestHelper} from 'utils/test_helper';
 import type {GlobalState} from 'types/store';
 
 import DmPanel from './dm_panel';
+
+jest.mock('mattermost-redux/actions/channels', () => ({
+    ...jest.requireActual('mattermost-redux/actions/channels'),
+    favoriteChannel: jest.fn((id: string) => ({type: 'MOCK_FAVORITE', id})),
+    unfavoriteChannel: jest.fn((id: string) => ({type: 'MOCK_UNFAVORITE', id})),
+    createDirectChannel: jest.fn(() => () => Promise.resolve({data: {id: 'newdm'}})),
+}));
 
 jest.mock('actions/views/modals', () => ({openModal: jest.fn(() => ({type: 'MOCK_OPEN_MODAL'}))}));
 
@@ -95,6 +106,7 @@ describe('DmPanel', () => {
         jest.spyOn(Client4, 'getProfilesInTeam').mockResolvedValue([]);
         jest.spyOn(Client4, 'getStatusesByIds').mockResolvedValue([]);
         jest.spyOn(Client4, 'getTeamDepartments').mockResolvedValue([]);
+        refreshTeamDepartments('t1');
         localStorage.clear();
     });
     afterEach(() => jest.restoreAllMocks());
@@ -187,9 +199,88 @@ describe('DmPanel', () => {
     });
 
     test('a status change re-renders only the row of the person whose status changed', () => {
-        const {updateStoreState} = renderWithContext(<DmPanel/>, state());
+        const {store} = renderWithContext(<DmPanel/>, state());
         mockPictureRenders.mockClear();
-        updateStoreState({entities: {users: {statuses: {alice: 'dnd'}}}});
+        act(() => {
+            store.dispatch({type: UserTypes.RECEIVED_STATUSES, data: {alice: 'dnd'}});
+        });
         expect(mockPictureRenders.mock.calls.map(([src]) => src.split('/')[4])).toEqual(['alice']);
+    });
+
+    // Moves channels from the direct messages category into favorites, as favoriting does.
+    const withFavorites = (favorites: string[]) => {
+        const s = state();
+        const byId = s.entities.channelCategories.byId as Record<string, unknown>;
+        byId.favcat = {id: 'favcat', team_id: 't1', type: CategoryTypes.FAVORITES, display_name: 'Favorites', channel_ids: favorites};
+        s.entities.channelCategories.byId.dmcat.channel_ids = s.entities.channelCategories.byId.dmcat.channel_ids.filter((id) => !favorites.includes(id));
+        s.entities.channelCategories.orderByTeam.t1 = ['favcat', 'chcat', 'dmcat'];
+        return s;
+    };
+    const setFilter = (label: string) => {
+        fireEvent.click(screen.getByRole('button', {name: 'Filter direct messages'}));
+        fireEvent.click(screen.getByRole('menuitemcheckbox', {name: label}));
+        fireEvent.keyDown(screen.getByRole('menu'), {key: 'Escape'});
+    };
+
+    test('only online hides offline people and group DMs, counting away as online', () => {
+        renderWithContext(<DmPanel/>, state());
+        setFilter('Only online');
+        expect(rowNames()).toEqual(['alice', 'dave']);
+    });
+
+    test('only favorites shows favorited people and groups', () => {
+        renderWithContext(<DmPanel/>, withFavorites(['g1', 'dmc']));
+        setFilter('Only favorites');
+        expect(rowNames()).toEqual(['yan, zed', 'carol']);
+    });
+
+    test('a favorited group DM and a favorited DM outside the team stay in the panel', () => {
+        renderWithContext(<DmPanel/>, withFavorites(['g1', 'dme']));
+        expect(rowNames()).toEqual(['yan, zed', 'carol', 'alice', 'dave', 'bob', 'erin']);
+    });
+
+    test('my department first puts people sharing a department on top, ignoring Stüdyo geneli', async () => {
+        const department = (id: string, isStudio: boolean, ...ranks: string[][]) => ({id, is_studio: isStudio, ranks: ranks.map((ids) => ({member_ids: ids}))}) as unknown as Department;
+        jest.spyOn(Client4, 'getTeamDepartments').mockResolvedValue([
+            department('studio', true, ['me', 'alice', 'bob', 'carol', 'dave']),
+            department('anim', false, ['me'], ['bob']),
+            department('model', false, ['dave']),
+        ]);
+        localStorage.setItem('dm_panel_filters', JSON.stringify({department: true}));
+        renderWithContext(<DmPanel/>, state());
+        await waitFor(() => expect(rowNames()[0]).toBe('bob'));
+        expect(rowNames()).toEqual(['bob', 'yan, zed', 'carol', 'alice', 'dave', 'erin']);
+    });
+
+    test('filters are remembered and combine', () => {
+        const {unmount} = renderWithContext(<DmPanel/>, withFavorites(['g1', 'dmc', 'dme']));
+        setFilter('Only favorites');
+        setFilter('Only online');
+        expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+        expect(JSON.parse(localStorage.getItem('dm_panel_filters')!)).toEqual({online: true, favorites: true, department: false});
+        unmount();
+
+        renderWithContext(<DmPanel/>, withFavorites(['g1', 'dmc', 'dme']));
+        expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+        setFilter('Only online');
+        expect(rowNames()).toEqual(['yan, zed', 'carol', 'erin']);
+    });
+
+    test('the star favorites and unfavorites a DM', () => {
+        const {unmount} = renderWithContext(<DmPanel/>, state());
+        fireEvent.click(screen.getByRole('button', {name: 'Add carol to favorites'}));
+        expect(favoriteChannel).toHaveBeenCalledWith('dmc');
+        unmount();
+
+        renderWithContext(<DmPanel/>, withFavorites(['dmc']));
+        fireEvent.click(screen.getByRole('button', {name: 'Remove carol from favorites'}));
+        expect(unfavoriteChannel).toHaveBeenCalledWith('dmc');
+    });
+
+    test('the star on a person without a DM opens one, then favorites it', async () => {
+        renderWithContext(<DmPanel/>, state());
+        fireEvent.click(screen.getByRole('button', {name: 'Add alice to favorites'}));
+        expect(createDirectChannel).toHaveBeenCalledWith('me', 'alice');
+        await waitFor(() => expect(favoriteChannel).toHaveBeenCalledWith('newdm'));
     });
 });
