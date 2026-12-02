@@ -64,6 +64,19 @@ describe('DropboxExplorer', () => {
         })));
         expect(open).not.toHaveBeenCalled();
         expect(screen.getByText('A copy is in Files: 05_PROJECTS/Project')).toBeInTheDocument();
+        expect(screen.queryByText(/Couldn't reach Dropbox/)).not.toBeInTheDocument();
+    });
+
+    it('opens the last saved copy with a notice when Dropbox cannot be reached', async () => {
+        const info = {id: 'file1', name: 'movie.mov', extension: 'mov', channel_id: 'files1'} as FileInfo;
+        jest.spyOn(Client4, 'importDropboxFile').mockResolvedValue({id: '', path: 'Project/movie.mov', size: 2048, copied: 2048, done: true, drive_path: '05_PROJECTS/Project', file_info: info, stale: true});
+        renderDropbox();
+
+        fireEvent.doubleClick(await screen.findByRole('gridcell', {name: 'movie.mov'}));
+        await waitFor(() => expect(openModal).toHaveBeenCalledWith(expect.objectContaining({
+            dialogProps: expect.objectContaining({fileInfos: [info]}),
+        })));
+        expect(screen.getByText("Couldn't reach Dropbox; the last saved copy of this file was opened and may be out of date.")).toBeInTheDocument();
     });
 
     it('downloads after the copy finishes, showing its progress', async () => {

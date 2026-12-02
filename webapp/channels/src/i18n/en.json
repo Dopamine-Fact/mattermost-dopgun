@@ -25055,6 +25055,10 @@
     "defaultMessage": "Dropbox is not connected",
     "description": ""
   },
+  "file_explorer.dropbox.stale": {
+    "defaultMessage": "Couldn't reach Dropbox; the last saved copy of this file was opened and may be out of date.",
+    "description": "Notice in the Dropbox folder of the Files page when Dropbox could not be reached and the team's last saved copy of the file was opened or downloaded instead; it may be older than the file in Dropbox."
+  },
   "file_explorer.dropbox.retry": {
     "defaultMessage": "Retry",
     "description": ""
