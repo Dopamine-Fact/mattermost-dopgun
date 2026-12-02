@@ -24195,6 +24195,26 @@
     "defaultMessage": "Expand direct messages",
     "description": "Accessible label of the button that expands the collapsed right-hand direct messages panel."
   },
+  "dm_panel.favorite": {
+    "defaultMessage": "Add {name} to favorites",
+    "description": "Accessible label of the star button on a row of the right-hand direct messages panel that favorites that person or group; {name} is the person's or group's name."
+  },
+  "dm_panel.filter": {
+    "defaultMessage": "Filter direct messages",
+    "description": "Tooltip and accessible label of the filter button in the right-hand direct messages panel header that opens the filter menu."
+  },
+  "dm_panel.filter.department": {
+    "defaultMessage": "My department first",
+    "description": "Toggle in the right-hand direct messages panel filter menu that moves people sharing a department with the current user to the top of the list."
+  },
+  "dm_panel.filter.favorites": {
+    "defaultMessage": "Only favorites",
+    "description": "Toggle in the right-hand direct messages panel filter menu that shows only favorited people and groups."
+  },
+  "dm_panel.filter.online": {
+    "defaultMessage": "Only online",
+    "description": "Toggle in the right-hand direct messages panel filter menu that hides offline people and group messages."
+  },
   "dm_panel.label": {
     "defaultMessage": "Direct messages",
     "description": "Accessible name of the right-hand panel listing direct messages and teammates."
@@ -24206,6 +24226,10 @@
   "dm_panel.title": {
     "defaultMessage": "Direct Messages",
     "description": "Heading of the right-hand panel listing direct messages and teammates."
+  },
+  "dm_panel.unfavorite": {
+    "defaultMessage": "Remove {name} from favorites",
+    "description": "Accessible label of the filled star button on a favorited row of the right-hand direct messages panel; {name} is the person's or group's name."
   },
   "dnd_custom_time_picker_modal.defaultMsg": {
     "defaultMessage": "Disable notifications until",

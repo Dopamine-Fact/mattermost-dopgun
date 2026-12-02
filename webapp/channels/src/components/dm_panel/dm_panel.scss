@@ -43,20 +43,27 @@
     list-style: none;
 }
 
+.DmPanel__item {
+    display: flex;
+    align-items: center;
+    padding-right: 8px;
+
+    &:hover {
+        background: rgba(var(--center-channel-color-rgb), 0.08);
+    }
+}
+
 .DmPanel__row {
     display: flex;
-    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
     align-items: center;
-    padding: 4px 16px;
+    padding: 4px 8px 4px 16px;
     border: none;
     background: none;
     color: rgba(var(--center-channel-color-rgb), 0.88);
     gap: 10px;
     text-align: start;
-
-    &:hover {
-        background: rgba(var(--center-channel-color-rgb), 0.08);
-    }
 
     &--offline {
         opacity: 0.56;
@@ -89,4 +96,16 @@
 
 .DmPanel__badge {
     flex: 0 0 auto;
+}
+
+// Shown on hover or keyboard focus, and always while favorited.
+.DmPanel__star {
+    flex: 0 0 auto;
+    opacity: 0;
+
+    .DmPanel__item:hover &,
+    &:focus-visible,
+    &--active {
+        opacity: 1;
+    }
 }
