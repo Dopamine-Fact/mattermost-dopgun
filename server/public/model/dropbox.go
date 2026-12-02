@@ -44,6 +44,7 @@ type DropboxImport struct {
 	Done      bool      `json:"done"`
 	DrivePath string    `json:"drive_path"`
 	FileInfo  *FileInfo `json:"file_info,omitempty"`
+	Stale     bool      `json:"stale,omitempty"` // Dropbox could not be reached; this is the last copy, maybe outdated
 }
 
 type DropboxListing struct {

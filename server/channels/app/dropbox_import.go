@@ -173,6 +173,13 @@ func (a *App) StartDropboxImport(rctx request.CTX, teamID, relative string) (*mo
 
 	var meta dropboxMetadata
 	if appErr = a.callDropbox(rctx.Context(), connection, "get_metadata", map[string]string{"path": fullPath}, nil, &meta); appErr != nil {
+		// Dropbox could not answer (down, rate limited, token revoked): open the last copy, which may be outdated.
+		if appErr.Id == dropboxUnavailable().Id || appErr.Id == dropboxNotConnected().Id {
+			if last, _ := a.reuseDropboxImport(rctx, *session, channel, teamID, model.DropboxRelPath(connection.RootPath, fullPath), ""); last != nil {
+				last.Stale = true
+				return last, nil
+			}
+		}
 		return nil, appErr
 	}
 	if meta.Tag != "file" {
@@ -322,8 +329,8 @@ func (a *App) removeDropboxCopy(rctx request.CTX, info *model.FileInfo) {
 	}
 }
 
-// reuseDropboxImport returns the earlier copy of rel when it holds revision rev, is still in the drive and the
-// session may read it.
+// reuseDropboxImport returns the earlier copy of rel when it holds revision rev (any revision when rev is ""), is
+// still in the drive and the session may read it.
 func (a *App) reuseDropboxImport(rctx request.CTX, session model.Session, channel *model.Channel, teamID, rel, rev string) (*model.DropboxImport, *model.AppError) {
 	system, err := a.Srv().Store().System().GetByName(dropboxImportKey(teamID, rel))
 	if nf := new(store.ErrNotFound); errors.As(err, &nf) {
@@ -332,7 +339,7 @@ func (a *App) reuseDropboxImport(rctx request.CTX, session model.Session, channe
 		return nil, model.NewAppError("Dropbox", "app.dropbox.store.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
 	}
 	var record dropboxImportRecord
-	if json.Unmarshal([]byte(system.Value), &record) != nil || record.Rev != rev {
+	if json.Unmarshal([]byte(system.Value), &record) != nil || (rev != "" && record.Rev != rev) {
 		return nil, nil
 	}
 	item, err := a.Srv().Store().DriveItem().GetByFileId(record.FileID)
@@ -366,16 +373,17 @@ func driveNames(folderPath []*model.DriveItem) string {
 }
 
 // dropboxImportFolder finds or creates the drive folder for a Dropbox file whose folders are dirs. The first folder
-// must be a real top folder of the team template (the Files root shows nothing else); every folder below is matched
-// by name, ignoring case, or created. When that path cannot be used (a virtual top folder such as DROPBOX or
-// PRODUCTION, no matching top folder, or a folder the session may not write), the copy goes below the first
-// writable plain or projects top folder, inside a folder named after the template's DROPBOX folder, still
-// mirroring the whole Dropbox path.
+// must be a real top folder of the team template (the Files root shows nothing else) that every member sees and may
+// write; every folder below is matched by name, ignoring case, or created. When that path cannot be used (a virtual
+// top folder such as DROPBOX or PRODUCTION, an admin-only or read-only one, no matching top folder, or a folder the
+// session may not write), the copy goes below the first plain or projects top folder with the default access,
+// inside a folder named after the template's DROPBOX folder, still mirroring the whole Dropbox path. That folder
+// does not depend on who opens the file, so everyone reuses one copy.
 func (a *App) dropboxImportFolder(rctx request.CTX, session model.Session, team *model.Team, channel *model.Channel, dirs []string) (string, string, *model.AppError) {
 	folders := teamFilesFolders(team)
 	if len(dirs) > 0 {
 		i := slices.IndexFunc(folders, func(f *model.TeamFilesFolder) bool {
-			return !f.IsVirtual() && f.Id != "" && strings.EqualFold(f.Name, dirs[0])
+			return dropboxSharedTop(f) && strings.EqualFold(f.Name, dirs[0])
 		})
 		if i >= 0 {
 			if id, names, appErr := a.dropboxEnsureFolders(rctx, session, channel, folders[i].Id, dirs[1:]); id != "" || appErr != nil {
@@ -387,15 +395,22 @@ func (a *App) dropboxImportFolder(rctx request.CTX, session model.Session, team 
 	if i := slices.IndexFunc(folders, func(f *model.TeamFilesFolder) bool { return f.Kind == model.TeamFilesKindDropbox }); i >= 0 {
 		dropboxName = folders[i].Name
 	}
-	for _, f := range folders {
-		if f.IsVirtual() || f.Id == "" || f.Kind == model.TeamFilesKindLibrary {
-			continue
-		}
-		if id, names, appErr := a.dropboxEnsureFolders(rctx, session, channel, f.Id, append([]string{dropboxName}, dirs...)); id != "" || appErr != nil {
-			return id, f.Name + names, appErr
-		}
+	i := slices.IndexFunc(folders, func(f *model.TeamFilesFolder) bool {
+		return dropboxSharedTop(f) && f.Kind != model.TeamFilesKindLibrary
+	})
+	if i < 0 {
+		return "", "", dropboxImportForbidden()
 	}
-	return "", "", dropboxImportForbidden()
+	id, names, appErr := a.dropboxEnsureFolders(rctx, session, channel, folders[i].Id, append([]string{dropboxName}, dirs...))
+	if id == "" && appErr == nil {
+		return "", "", dropboxImportForbidden()
+	}
+	return id, folders[i].Name + names, appErr
+}
+
+// dropboxSharedTop reports whether shared Dropbox copies may go below top: a real folder every member sees and writes.
+func dropboxSharedTop(top *model.TeamFilesFolder) bool {
+	return !top.IsVirtual() && top.Id != "" && top.Access == model.TeamFilesAccessDefault
 }
 
 // dropboxEnsureFolders walks dirs below parentID, creating the missing ones; it returns "" when the session may not

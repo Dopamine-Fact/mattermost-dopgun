@@ -100,6 +100,9 @@ export type DropboxImport = {
     done: boolean;
     drive_path: string;
     file_info?: FileInfo;
+
+    /** Dropbox could not be reached; file_info is the last copy and may be outdated. */
+    stale?: boolean;
 };
 
 export type DropboxConnectionStatus = {

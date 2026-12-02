@@ -97,6 +97,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
     const [previewOpen, setPreviewOpen] = useState(true);
     const [copying, setCopying] = useState<Copying>();
     const [savedTo, setSavedTo] = useState<string>();
+    const [stale, setStale] = useState(false);
     const mounted = useRef(true);
     const filesInput = useRef<HTMLInputElement>(null);
     const folderInput = useRef<HTMLInputElement>(null);
@@ -188,6 +189,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
     // Our server copies the file into the team's Files (same path), so it opens and downloads like our own files.
     async function copyToFiles(entry: ExplorerEntry): Promise<FileInfo> {
         setSavedTo(undefined);
+        setStale(false);
         setCopying({name: entry.name, copied: 0, size: entry.fileInfo?.size ?? 0});
         try {
             let job: DropboxImport = await Client4.importDropboxFile(teamId, entry.key);
@@ -202,6 +204,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
                 job = await Client4.getDropboxImport(teamId, job.id);
             }
             setSavedTo(job.drive_path);
+            setStale(Boolean(job.stale));
             return job.file_info!;
         } finally {
             setCopying(undefined);
@@ -407,6 +410,18 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
                         description='Status in the Dropbox folder of the Files page after a Dropbox file was opened or downloaded; path is the team Files folder (e.g. 05_PROJECTS/Film) now holding its copy.'
                         defaultMessage='A copy is in Files: {path}'
                         values={{path: savedTo}}
+                    />
+                </div>
+            )}
+            {stale && !copying && (
+                <div
+                    className='FileExplorer__message'
+                    role='status'
+                >
+                    <FormattedMessage
+                        id='file_explorer.dropbox.stale'
+                        description="Notice in the Dropbox folder of the Files page when Dropbox could not be reached and the team's last saved copy of the file was opened or downloaded instead; it may be older than the file in Dropbox."
+                        defaultMessage="Couldn't reach Dropbox; the last saved copy of this file was opened and may be out of date."
                     />
                 </div>
             )}

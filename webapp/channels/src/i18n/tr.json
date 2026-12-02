@@ -32,6 +32,7 @@
   "file_explorer.dropbox.retry": "Tekrar dene",
   "file_explorer.dropbox.savedTo": "Bir kopyası Dosyalar'da: {path}",
   "file_explorer.dropbox.settings": "Dropbox ayarlarını aç",
+  "file_explorer.dropbox.stale": "Dropbox'a ulaşılamadı; bu dosyanın son kaydedilen kopyası açıldı, güncel olmayabilir.",
   "file_explorer.dropbox.uploadFiles": "Dosya yükle",
   "file_explorer.dropbox.uploadFolder": "Klasör yükle",
   "general_tab.filesTemplate.dropbox": "Takımın bağlı Dropbox klasörünü göstermek için \"dropbox\" türünü kullanın.",

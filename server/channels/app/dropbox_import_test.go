@@ -30,12 +30,19 @@ type fakeDropbox struct {
 	mu        sync.Mutex
 	files     map[string]*fakeDropboxFile
 	downloads int
+	down      bool // answers every files call with 503
 }
 
 func (f *fakeDropbox) put(path, rev string, data []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.files[strings.ToLower(path)] = &fakeDropboxFile{path: path, rev: rev, data: data}
+}
+
+func (f *fakeDropbox) setDown(down bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.down = down
 }
 
 func (f *fakeDropbox) downloaded() int {
@@ -58,6 +65,12 @@ func (f *fakeDropbox) serve(t *testing.T) http.HandlerFunc {
 		case "/oauth2/token":
 			writeDropboxTestToken(w)
 			return
+		}
+		if f.down {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		switch r.URL.Path {
 		case "/2/files/get_metadata":
 			assert.NoError(t, json.NewDecoder(r.Body).Decode(&arg))
 		default:
@@ -113,6 +126,8 @@ func TestDropboxImport(t *testing.T) {
 		{Name: "00_MANAGEMENT", Access: model.TeamFilesAccessAdmin},
 		{Name: "01_DOCTRINE", Access: model.TeamFilesAccessRead},
 		{Name: "02_PRODUCTION", Kind: model.TeamFilesKindProduction},
+		{Name: "03_LIBRARY", Kind: model.TeamFilesKindLibrary},
+		{Name: "04_BRAND"},
 		{Name: "05_PROJECTS", Kind: model.TeamFilesKindProjects},
 		{Name: "08_DROPBOX", Kind: model.TeamFilesKindDropbox},
 	})
@@ -122,7 +137,7 @@ func TestDropboxImport(t *testing.T) {
 	channel, appErr := th.App.GetChannel(th.Context, team.FilesChannelId)
 	require.Nil(t, appErr)
 	th.AddUserToChannel(t, member, channel)
-	projects := folders[3].Id
+	projects := folders[5].Id
 
 	ctxFor := func(u *model.User) request.CTX {
 		s := driveSession(u)
@@ -189,21 +204,60 @@ func TestDropboxImport(t *testing.T) {
 		assert.Equal(t, int64(7), result.FileInfo.Size)
 	})
 
-	t.Run("a virtual top folder falls back below the first writable top folder", func(t *testing.T) {
+	t.Run("a virtual top folder falls back below the first shared plain or projects top folder", func(t *testing.T) {
 		fake.put("/Team/02_PRODUCTION/EP01/notes.txt", "r", []byte("notes"))
-		assert.Equal(t, "05_PROJECTS/08_DROPBOX/02_PRODUCTION/EP01", importAs(t, member, "02_PRODUCTION/EP01/notes.txt").DrivePath)
+		assert.Equal(t, "04_BRAND/08_DROPBOX/02_PRODUCTION/EP01", importAs(t, member, "02_PRODUCTION/EP01/notes.txt").DrivePath)
 	})
 
-	t.Run("a folder the member may not write falls back, an admin writes in place", func(t *testing.T) {
+	t.Run("admin-only and read-only top folders are not mirrored into, even by an admin", func(t *testing.T) {
 		fake.put("/Team/01_doctrine/rules.txt", "r", []byte("rules"))
-		assert.Equal(t, "05_PROJECTS/08_DROPBOX/01_doctrine", importAs(t, member, "01_doctrine/rules.txt").DrivePath)
+		assert.Equal(t, "04_BRAND/08_DROPBOX/01_doctrine", importAs(t, member, "01_doctrine/rules.txt").DrivePath)
 		fake.put("/Team/01_doctrine/policy.txt", "r", []byte("policy"))
-		assert.Equal(t, "01_DOCTRINE", importAs(t, admin, "01_doctrine/policy.txt").DrivePath)
+		assert.Equal(t, "04_BRAND/08_DROPBOX/01_doctrine", importAs(t, admin, "01_doctrine/policy.txt").DrivePath)
+		fake.put("/Team/00_MANAGEMENT/budget.txt", "r", []byte("budget"))
+		assert.Equal(t, "04_BRAND/08_DROPBOX/00_MANAGEMENT", importAs(t, admin, "00_MANAGEMENT/budget.txt").DrivePath)
+	})
+
+	t.Run("an admin's fallback copy is the one a member opens", func(t *testing.T) {
+		fake.put("/Team/shared.txt", "r", []byte("shared"))
+		first := importAs(t, admin, "shared.txt")
+		assert.Equal(t, "04_BRAND/08_DROPBOX", first.DrivePath)
+		before := fake.downloaded()
+		again := importAs(t, member, "shared.txt")
+		assert.Equal(t, first.FileInfo.Id, again.FileInfo.Id)
+		assert.Equal(t, before, fake.downloaded())
 	})
 
 	t.Run("a file at the Dropbox root falls back too", func(t *testing.T) {
 		fake.put("/Team/root.txt", "r", []byte("root"))
-		assert.Equal(t, "05_PROJECTS/08_DROPBOX", importAs(t, member, "root.txt").DrivePath)
+		assert.Equal(t, "04_BRAND/08_DROPBOX", importAs(t, member, "root.txt").DrivePath)
+	})
+
+	t.Run("with Dropbox down the last copy opens, marked stale", func(t *testing.T) {
+		first := importAs(t, member, "05_projects/Film/EP01/shot.mp4")
+		require.False(t, first.Stale)
+		fake.setDown(true)
+		defer fake.setDown(false)
+		last, appErr := th.App.StartDropboxImport(ctxFor(admin), team.Id, "05_PROJECTS/Film/EP01/shot.mp4")
+		require.Nil(t, appErr)
+		assert.True(t, last.Stale)
+		assert.True(t, last.Done)
+		assert.Equal(t, first.FileInfo.Id, last.FileInfo.Id)
+
+		_, appErr = th.App.StartDropboxImport(ctxFor(member), team.Id, "05_PROJECTS/never-copied.txt")
+		require.NotNil(t, appErr, "nothing to fall back to")
+		assert.Equal(t, "app.dropbox.upstream.app_error", appErr.Id)
+	})
+
+	t.Run("a file gone from Dropbox does not open its last copy", func(t *testing.T) {
+		fake.put("/Team/05_PROJECTS/gone.txt", "r", []byte("gone"))
+		importAs(t, member, "05_PROJECTS/gone.txt")
+		fake.mu.Lock()
+		delete(fake.files, "/team/05_projects/gone.txt")
+		fake.mu.Unlock()
+		_, appErr := th.App.StartDropboxImport(ctxFor(member), team.Id, "05_PROJECTS/gone.txt")
+		require.NotNil(t, appErr)
+		assert.Equal(t, "app.dropbox.conflict.app_error", appErr.Id)
 	})
 
 	t.Run("paths cannot escape the root and folders are refused", func(t *testing.T) {
