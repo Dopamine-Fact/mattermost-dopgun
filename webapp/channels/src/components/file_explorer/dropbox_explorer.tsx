@@ -3,23 +3,28 @@
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {FormattedMessage, useIntl} from 'react-intl';
-import {useSelector} from 'react-redux';
+import {useDispatch, useSelector} from 'react-redux';
 import {Link, useHistory} from 'react-router-dom';
 
-import {FolderPlusOutlineIcon, PencilOutlineIcon, TrashCanOutlineIcon, UploadOutlineIcon} from '@mattermost/compass-icons/components';
+import {DownloadOutlineIcon, FolderPlusOutlineIcon, PencilOutlineIcon, TrashCanOutlineIcon, UploadOutlineIcon} from '@mattermost/compass-icons/components';
 import {Button} from '@mattermost/compass-ui/components/button';
 import {Icon} from '@mattermost/compass-ui/components/icon';
-import type {DropboxEntry, TeamFilesFolder} from '@mattermost/types/drive';
+import type {DropboxEntry, DropboxImport, TeamFilesFolder} from '@mattermost/types/drive';
 import type {ServerError} from '@mattermost/types/errors';
 import type {FileInfo} from '@mattermost/types/files';
+import type {Post} from '@mattermost/types/posts';
 
 import {Client4} from 'mattermost-redux/client';
 import {isCurrentUserSystemAdmin} from 'mattermost-redux/selectors/entities/users';
+import {getFileDownloadUrl} from 'mattermost-redux/utils/file_utils';
+
+import {openModal} from 'actions/views/modals';
 
 import ConfirmModal from 'components/confirm_modal';
-import ExternalLink from 'components/external_link';
+import FilePreviewModal from 'components/file_preview_modal';
 
-import {fileSizeToString} from 'utils/utils';
+import {ModalIdentifiers} from 'utils/constants';
+import {fileSizeToString, getFileType} from 'utils/utils';
 
 import {uniqueName} from './explorer_actions';
 import ExplorerAddressBar from './explorer_address_bar';
@@ -27,6 +32,7 @@ import ExplorerContextMenu from './explorer_context_menu';
 import type {ContextMenuItem} from './explorer_context_menu';
 import ExplorerItems, {entryType, formatDate} from './explorer_items';
 import type {ExplorerSort, ExplorerView} from './explorer_items';
+import ExplorerPreviewPane, {useWideEnough} from './explorer_preview_pane';
 import ExplorerStatusBar from './explorer_status_bar';
 import ExplorerToolbar from './explorer_toolbar';
 import ExplorerUploadPanel from './explorer_upload_panel';
@@ -44,8 +50,11 @@ type Props = {
 
 type Listing = {key: string; entries: DropboxEntry[]} | {key: string; error: 'connection' | 'general'};
 type Menu = {x: number; y: number; onItem: boolean};
+type Copying = {name: string; copied: number; size: number};
 
-function toEntry(item: DropboxEntry, urlFor: Props['urlFor']): ExplorerEntry {
+const IMPORT_POLL_MS = 700;
+
+function toEntry(item: DropboxEntry, teamId: string, urlFor: Props['urlFor']): ExplorerEntry {
     const common = {key: item.path, name: item.name, readOnly: false, canModify: true};
     if (item.is_folder) {
         return {...common, kind: 'virtual', to: urlFor(DROPBOX_PAGE, item.path)};
@@ -57,12 +66,24 @@ function toEntry(item: DropboxEntry, urlFor: Props['urlFor']): ExplorerEntry {
         size: item.size,
         update_at: item.modified_at,
     } as FileInfo;
-    return {...common, kind: 'file', fileInfo};
+    const type = getFileType(fileInfo.extension);
+    if (type !== 'image' && type !== 'video') {
+        return {...common, kind: 'file', fileInfo};
+    }
+    return {
+        ...common,
+        kind: 'file',
+        fileInfo,
+        thumbnailUrl: Client4.getDropboxThumbnailUrl(teamId, item.path),
+        previewUrl: Client4.getDropboxThumbnailUrl(teamId, item.path, 'w1024h768'),
+    };
 }
 
 export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
     const intl = useIntl();
     const history = useHistory();
+    const dispatch = useDispatch();
+    const wide = useWideEnough();
     const isAdmin = useSelector(isCurrentUserSystemAdmin);
     const key = teamId + '/' + path;
     const [listing, setListing] = useState<Listing>();
@@ -73,12 +94,19 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
     const [menu, setMenu] = useState<Menu>();
     const [deletePaths, setDeletePaths] = useState<string[]>();
     const [actionError, setActionError] = useState<string>();
-    const [fileLink, setFileLink] = useState<{key: string; href: string; name: string}>();
+    const [previewOpen, setPreviewOpen] = useState(true);
+    const [copying, setCopying] = useState<Copying>();
+    const [savedTo, setSavedTo] = useState<string>();
+    const mounted = useRef(true);
     const filesInput = useRef<HTMLInputElement>(null);
     const folderInput = useRef<HTMLInputElement>(null);
     const reload = useCallback(() => setRevision((value) => value + 1), []);
     const closeMenu = useCallback(() => setMenu(undefined), []);
     const uploads = useDropboxUploads(teamId, reload);
+
+    useEffect(() => () => {
+        mounted.current = false;
+    }, []);
 
     useEffect(() => {
         let active = true;
@@ -104,7 +132,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
         if (!current || !('entries' in current)) {
             return [];
         }
-        return current.entries.map((entry) => toEntry(entry, urlFor)).sort((a, b) => {
+        return current.entries.map((entry) => toEntry(entry, teamId, urlFor)).sort((a, b) => {
             if (a.kind !== b.kind) {
                 return a.kind === 'virtual' ? -1 : 1;
             }
@@ -119,7 +147,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
             }
             return (comparison || byName) * (sort.desc ? -1 : 1);
         });
-    }, [current, intl, sort, urlFor]);
+    }, [current, intl, sort, teamId, urlFor]);
     const keys = useMemo(() => entries.map((entry) => entry.key), [entries]);
     const selection = useExplorerSelection(keys);
     const {clear} = selection;
@@ -131,11 +159,12 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
         setRenamingKey(undefined);
         setDeletePaths(undefined);
         setActionError(undefined);
-        setFileLink(undefined);
+        setSavedTo(undefined);
     }, [clear, key]);
 
     const labels = {
         open: intl.formatMessage({id: 'file_explorer.open', defaultMessage: 'Open'}),
+        download: intl.formatMessage({id: 'file_explorer.download', defaultMessage: 'Download'}),
         newFolder: intl.formatMessage({id: 'file_explorer.newFolder', defaultMessage: 'New folder'}),
         rename: intl.formatMessage({id: 'file_explorer.rename', defaultMessage: 'Rename'}),
         remove: intl.formatMessage({id: 'file_explorer.delete', defaultMessage: 'Delete'}),
@@ -156,30 +185,53 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
         }
     }
 
+    // Our server copies the file into the team's Files (same path), so it opens and downloads like our own files.
+    async function copyToFiles(entry: ExplorerEntry): Promise<FileInfo> {
+        setSavedTo(undefined);
+        setCopying({name: entry.name, copied: 0, size: entry.fileInfo?.size ?? 0});
+        try {
+            let job: DropboxImport = await Client4.importDropboxFile(teamId, entry.key);
+            while (!job.done) {
+                if (!mounted.current) {
+                    throw new Error('cancelled');
+                }
+                setCopying({name: entry.name, copied: job.copied, size: job.size});
+                // eslint-disable-next-line no-await-in-loop -- polling one copy
+                await new Promise((resolve) => setTimeout(resolve, IMPORT_POLL_MS));
+                // eslint-disable-next-line no-await-in-loop
+                job = await Client4.getDropboxImport(teamId, job.id);
+            }
+            setSavedTo(job.drive_path);
+            return job.file_info!;
+        } finally {
+            setCopying(undefined);
+        }
+    }
+
     function openEntry(entry: ExplorerEntry) {
         if (entry.to) {
             history.push(entry.to);
             return;
         }
-
-        // Reserve the tab while the browser still considers this a user action.
-        setFileLink(undefined);
-        const tab = window.open('about:blank', '_blank');
-        if (tab) {
-            tab.opener = null;
-        }
         run(async () => {
-            try {
-                const {link} = await Client4.getDropboxLink(teamId, entry.key);
-                if (tab) {
-                    tab.location.href = link;
-                } else {
-                    setFileLink({key, href: link, name: entry.name});
-                }
-            } catch (error) {
-                tab?.close();
-                throw error;
-            }
+            const info = await copyToFiles(entry);
+            dispatch(openModal({
+                modalId: ModalIdentifiers.FILE_PREVIEW_MODAL,
+                dialogType: FilePreviewModal,
+                dialogProps: {post: {channel_id: info.channel_id} as Post, fileInfos: [info], startIndex: 0},
+            }));
+        }, false);
+    }
+
+    function downloadEntry(entry: ExplorerEntry) {
+        run(async () => {
+            const info = await copyToFiles(entry);
+            const link = document.createElement('a');
+            link.href = getFileDownloadUrl(info.id);
+            link.download = info.name;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
         }, false);
     }
 
@@ -209,6 +261,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
 
     const actions = {
         open: () => openEntry(selected[0]),
+        download: () => downloadEntry(selected[0]),
         files: () => filesInput.current?.click(),
         folder: () => folderInput.current?.click(),
         newFolder: createFolder,
@@ -218,6 +271,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
 
     const menuItems: ContextMenuItem[] = menu?.onItem ? [
         {key: 'open', label: labels.open, onClick: actions.open, disabled: selected.length !== 1},
+        {key: 'download', label: labels.download, onClick: actions.download, disabled: selected.length !== 1 || selected[0].kind !== 'file'},
         {key: 'rename', label: labels.rename, onClick: actions.rename, disabled: selected.length !== 1},
         {key: 'delete', label: labels.remove, onClick: actions.remove, disabled: !selected.length, destructive: true},
     ] : [
@@ -227,7 +281,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
         {key: 'refresh', label: intl.formatMessage({id: 'file_explorer.refresh', defaultMessage: 'Refresh'}), onClick: reload},
     ];
 
-    function actionButton(key: 'files' | 'folder' | 'newFolder' | 'rename' | 'remove', icon: React.ReactNode, enabled = true) {
+    function actionButton(key: 'files' | 'folder' | 'newFolder' | 'download' | 'rename' | 'remove', icon: React.ReactNode, enabled = true) {
         return (
             <Button
                 size='x-small'
@@ -302,6 +356,8 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
             <ExplorerToolbar
                 view={view}
                 onViewChange={setView}
+                previewOpen={previewOpen}
+                onTogglePreview={() => setPreviewOpen(!previewOpen)}
                 onRefresh={reload}
             >
                 {ready && (
@@ -309,6 +365,7 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
                         {actionButton('files', <UploadOutlineIcon/>)}
                         {actionButton('folder', <UploadOutlineIcon/>)}
                         {actionButton('newFolder', <FolderPlusOutlineIcon/>)}
+                        {actionButton('download', <DownloadOutlineIcon/>, selected.length === 1 && selected[0].kind === 'file')}
                         {actionButton('rename', <PencilOutlineIcon/>, selected.length === 1)}
                         {actionButton('remove', <TrashCanOutlineIcon/>, selected.length > 0)}
                     </div>
@@ -327,21 +384,30 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
                     {actionError}
                 </div>
             )}
-            {fileLink?.key === key && (
-                <div className='FileExplorer__message'>
-                    <span>{fileLink.name}</span>
-                    <Button
-                        asChild={true}
-                        size='small'
-                        emphasis='link'
-                    >
-                        <ExternalLink
-                            href={fileLink.href}
-                            location='file_explorer'
-                        >
-                            {labels.open}
-                        </ExternalLink>
-                    </Button>
+            {copying && (
+                <div
+                    className='FileExplorer__message'
+                    role='status'
+                >
+                    <FormattedMessage
+                        id='file_explorer.dropbox.copying'
+                        description="Status in the Dropbox folder of the Files page while a Dropbox file is copied into the team's Files before it opens or downloads; name is the file name, percent how much is copied."
+                        defaultMessage='Preparing {name}… {percent}%'
+                        values={{name: copying.name, percent: copying.size ? Math.floor((copying.copied * 100) / copying.size) : 0}}
+                    />
+                </div>
+            )}
+            {savedTo && !copying && (
+                <div
+                    className='FileExplorer__message'
+                    role='status'
+                >
+                    <FormattedMessage
+                        id='file_explorer.dropbox.savedTo'
+                        description='Status in the Dropbox folder of the Files page after a Dropbox file was opened or downloaded; path is the team Files folder (e.g. 05_PROJECTS/Film) now holding its copy.'
+                        defaultMessage='A copy is in Files: {path}'
+                        values={{path: savedTo}}
+                    />
                 </div>
             )}
             <div className='FileExplorer__body'>
@@ -396,6 +462,14 @@ export default function DropboxExplorer({teamId, path, urlFor, top}: Props) {
                         />
                     )}
                 </main>
+                {previewOpen && wide && (
+                    <ExplorerPreviewPane
+                        entries={selected}
+                        onOpen={openEntry}
+                        onDownload={downloadEntry}
+                        getUserName={() => ''}
+                    />
+                )}
             </div>
             <ExplorerStatusBar
                 count={entries.length}

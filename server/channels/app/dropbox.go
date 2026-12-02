@@ -47,6 +47,11 @@ type dropboxState struct {
 	teams     sync.Map // team ID -> *dropboxTeamState
 	uploadsMu sync.Mutex
 	uploads   map[string]*dropboxUpload
+
+	importsMu   sync.Mutex
+	imports     []*dropboxImportJob
+	importsCtx  context.Context
+	stopImports context.CancelFunc
 }
 
 type dropboxTeamState struct {
@@ -296,6 +301,17 @@ type dropboxAPIError struct {
 	} `json:"error"`
 }
 
+func (f dropboxAPIError) expiredToken() bool {
+	return f.Error.Tag == "expired_access_token" || strings.HasPrefix(f.Summary, "expired_access_token/")
+}
+
+// setDropboxPathRoot makes the calls of a Dropbox Business account see its team space.
+func setDropboxPathRoot(req *http.Request, connection *model.DropboxConnection) {
+	if connection != nil && connection.RootNamespaceId != "" && connection.RootNamespaceId != connection.HomeNamespaceId {
+		req.Header.Set("Dropbox-API-Path-Root", dropboxHeaderJSON(map[string]string{".tag": "root", "root": connection.RootNamespaceId}))
+	}
+}
+
 // sendDropbox sends an RPC or a content upload. Errors never include headers or
 // response bodies, which may contain credentials or account data.
 func (a *App) sendDropbox(ctx context.Context, endpoint, token string, connection *model.DropboxConnection, arg any, chunk *bytes.Reader, result any) (int, dropboxAPIError, *model.AppError) {
@@ -324,9 +340,7 @@ func (a *App) sendDropbox(ctx context.Context, endpoint, token string, connectio
 	if chunk != nil {
 		req.Header.Set("Dropbox-API-Arg", dropboxHeaderJSON(arg))
 	}
-	if connection != nil && connection.RootNamespaceId != "" && connection.RootNamespaceId != connection.HomeNamespaceId {
-		req.Header.Set("Dropbox-API-Path-Root", dropboxHeaderJSON(map[string]string{".tag": "root", "root": connection.RootNamespaceId}))
-	}
+	setDropboxPathRoot(req, connection)
 
 	res, err := a.dropboxClient().Do(req)
 	if err != nil {
@@ -364,8 +378,7 @@ func (a *App) callDropbox(ctx context.Context, connection *model.DropboxConnecti
 		if appErr != nil || status == http.StatusOK {
 			return appErr
 		}
-		if status == http.StatusUnauthorized && attempt == 0 &&
-			(failure.Error.Tag == "expired_access_token" || strings.HasPrefix(failure.Summary, "expired_access_token/")) {
+		if status == http.StatusUnauthorized && attempt == 0 && failure.expiredToken() {
 			token, appErr = a.getDropboxAccessToken(ctx, connection, token)
 			if appErr != nil {
 				return appErr
@@ -406,6 +419,7 @@ type dropboxMetadata struct {
 	Name           string    `json:"name"`
 	PathDisplay    string    `json:"path_display"`
 	Size           int64     `json:"size"`
+	Rev            string    `json:"rev"`
 	ServerModified time.Time `json:"server_modified"`
 }
 
@@ -453,28 +467,6 @@ func (a *App) ListDropboxFolder(rctx request.CTX, teamID, relative string) (*mod
 		}
 		route, arg = "list_folder/continue", map[string]string{"cursor": page.Cursor}
 	}
-}
-
-func (a *App) GetDropboxLink(rctx request.CTX, teamID, relative string) (string, *model.AppError) {
-	connection, appErr := a.requireDropboxConnection(teamID)
-	if appErr != nil {
-		return "", appErr
-	}
-	fullPath, appErr := dropboxPath(connection, relative, false)
-	if appErr != nil {
-		return "", appErr
-	}
-	var result struct {
-		Link string `json:"link"`
-	}
-	if appErr = a.callDropbox(rctx.Context(), connection, "get_temporary_link", map[string]string{"path": fullPath}, nil, &result); appErr != nil {
-		return "", appErr
-	}
-	link, err := url.Parse(result.Link)
-	if err != nil || link.Scheme != "https" || link.Host == "" {
-		return "", dropboxUnavailable()
-	}
-	return result.Link, nil
 }
 
 func (a *App) CreateDropboxFolder(rctx request.CTX, teamID, parentRel, name string) (*model.DropboxEntry, *model.AppError) {

@@ -42,7 +42,7 @@ import type {ContextMenuItem} from './explorer_context_menu';
 import ExplorerDropOverlay from './explorer_drop_overlay';
 import ExplorerItems, {entryCreator, entryModified, entryType} from './explorer_items';
 import type {ExplorerSort, ExplorerView, SortKey} from './explorer_items';
-import ExplorerPreviewPane from './explorer_preview_pane';
+import ExplorerPreviewPane, {useWideEnough} from './explorer_preview_pane';
 import ExplorerShareModal from './explorer_share_modal';
 import ExplorerStatusBar from './explorer_status_bar';
 import ExplorerToolbar from './explorer_toolbar';
@@ -62,7 +62,6 @@ import './file_explorer.scss';
 
 const VIEW_KEY = 'file_explorer.view';
 const PREVIEW_KEY = 'file_explorer.preview';
-const PREVIEW_MIN_WIDTH = 1100;
 const CHAT_SORTS: Partial<Record<SortKey, DriveChatFileSort>> = {name: 'name', size: 'size', modified: 'create_at'};
 const NO_ENTRIES: ExplorerEntry[] = [];
 
@@ -80,16 +79,6 @@ function writePref(key: string, value: string) {
     } catch {
         // storage blocked (private mode): the choice lasts for this page only
     }
-}
-
-function useWideEnough() {
-    const [wide, setWide] = useState(() => window.innerWidth >= PREVIEW_MIN_WIDTH);
-    useEffect(() => {
-        const onResize = () => setWide(window.innerWidth >= PREVIEW_MIN_WIDTH);
-        window.addEventListener('resize', onResize);
-        return () => window.removeEventListener('resize', onResize);
-    }, []);
-    return wide;
 }
 
 const KIND_RANK: Record<ExplorerEntry['kind'], number> = {chat: 0, channel: 1, folder: 1, virtual: 1, file: 2, task_file: 2, trash: 3};

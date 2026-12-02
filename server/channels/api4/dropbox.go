@@ -5,6 +5,7 @@ package api4
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -22,7 +23,9 @@ import (
 func (api *API) InitDropbox() {
 	team := api.BaseRoutes.Team.PathPrefix("/dropbox").Subrouter()
 	team.Handle("/items", api.APISessionRequired(listDropboxItems)).Methods(http.MethodGet)
-	team.Handle("/link", api.APISessionRequired(getDropboxLink)).Methods(http.MethodGet)
+	team.Handle("/thumbnail", api.APISessionRequired(getDropboxThumbnail)).Methods(http.MethodGet)
+	team.Handle("/imports", api.APISessionRequired(importDropboxFile)).Methods(http.MethodPost)
+	team.Handle("/imports/{import_id:[A-Za-z0-9]+}", api.APISessionRequired(getDropboxImport)).Methods(http.MethodGet)
 	team.Handle("/folders", api.APISessionRequired(createDropboxFolder)).Methods(http.MethodPost)
 	team.Handle("/uploads", api.APISessionRequired(startDropboxUpload)).Methods(http.MethodPost)
 	team.Handle("/uploads/{upload_id:[A-Za-z0-9]+}", api.APISessionRequired(appendDropboxUpload)).Methods(http.MethodPost)
@@ -87,17 +90,61 @@ func listDropboxItems(c *Context, w http.ResponseWriter, r *http.Request) {
 	writeTaskJSON(w, http.StatusOK, listing)
 }
 
-func getDropboxLink(c *Context, w http.ResponseWriter, r *http.Request) {
+func getDropboxThumbnail(c *Context, w http.ResponseWriter, r *http.Request) {
 	if !requireDropboxTeam(c) {
 		return
 	}
-	link, appErr := c.App.GetDropboxLink(c.AppContext, c.Params.TeamId, r.URL.Query().Get("path"))
+	query := r.URL.Query()
+	body, appErr := c.App.GetDropboxThumbnail(c.AppContext, c.Params.TeamId, query.Get("path"), query.Get("size"))
+	if appErr != nil {
+		c.Err = appErr
+		return
+	}
+	defer body.Close()
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "private, max-age=300")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if _, err := io.Copy(w, io.LimitReader(body, 16<<20)); err != nil {
+		c.Logger.Debug("Failed to send a Dropbox thumbnail", mlog.Err(err))
+	}
+}
+
+// importDropboxFile copies a Dropbox file into the team's Files so it opens in the app and downloads like our own.
+func importDropboxFile(c *Context, w http.ResponseWriter, r *http.Request) {
+	if !requireDropboxTeam(c) {
+		return
+	}
+	var data struct {
+		Path string `json:"path"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+		c.SetInvalidParamWithErr("body", err)
+		return
+	}
+
+	audit := c.MakeAuditRecord(model.AuditEventImportDropboxFile, model.AuditStatusFail)
+	defer logDropboxWrite(c, audit, c.Params.TeamId, data.Path)
+	result, appErr := c.App.StartDropboxImport(c.AppContext, c.Params.TeamId, data.Path)
+	if appErr != nil {
+		c.Err = appErr
+		return
+	}
+	model.AddEventParameterToAuditRec(audit, "drive_path", result.DrivePath)
+	audit.Success()
+	writeTaskJSON(w, http.StatusOK, result)
+}
+
+func getDropboxImport(c *Context, w http.ResponseWriter, r *http.Request) {
+	if !requireDropboxTeam(c) {
+		return
+	}
+	result, appErr := c.App.GetDropboxImport(c.Params.TeamId, c.AppContext.Session().UserId, mux.Vars(r)["import_id"])
 	if appErr != nil {
 		c.Err = appErr
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeTaskJSON(w, http.StatusOK, map[string]string{"link": link})
+	writeTaskJSON(w, http.StatusOK, result)
 }
 
 type dropboxNamedPath struct {

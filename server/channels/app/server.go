@@ -889,6 +889,7 @@ func (s *Server) Shutdown() {
 	s.serviceMux.RUnlock()
 
 	s.StopHTTPServer()
+	s.StopDropboxImports()
 	s.stopLocalModeServer()
 	// Push notification hub needs to be shutdown after HTTP server
 	// to prevent stray requests from generating a push notification after it's shut down.

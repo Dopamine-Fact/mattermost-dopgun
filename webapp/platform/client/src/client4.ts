@@ -62,7 +62,7 @@ import type {
 import type {ContentFlaggingConfig} from '@mattermost/types/content_flagging';
 import type {Department, DepartmentCreate, DepartmentPatch, Rank, RankCreate, RankPatch} from '@mattermost/types/custom_roles';
 import type {DailyReport} from '@mattermost/types/daily_reports';
-import type {DropboxConnectionStatus, DropboxEntry, DropboxListing, DriveChatFileSort, DriveItem, DriveListing, DriveShares, TeamFilesFolder, TeamFilesLayout} from '@mattermost/types/drive';
+import type {DropboxConnectionStatus, DropboxEntry, DropboxImport, DropboxListing, DriveChatFileSort, DriveItem, DriveListing, DriveShares, TeamFilesFolder, TeamFilesLayout} from '@mattermost/types/drive';
 import type {
     DataRetentionCustomPolicies,
     CreateDataRetentionCustomPolicy,
@@ -5346,8 +5346,16 @@ export default class Client4 {
         return this.doFetch<DropboxListing>(`${this.getTeamRoute(teamId)}/dropbox/items${buildQueryString({path})}`, {method: 'get'});
     };
 
-    getDropboxLink = (teamId: string, path: string) => {
-        return this.doFetch<{link: string}>(`${this.getTeamRoute(teamId)}/dropbox/link${buildQueryString({path})}`, {method: 'get'});
+    getDropboxThumbnailUrl = (teamId: string, path: string, size = 'w256h256') => {
+        return `${this.getTeamRoute(teamId)}/dropbox/thumbnail${buildQueryString({path, size})}`;
+    };
+
+    importDropboxFile = (teamId: string, path: string) => {
+        return this.doFetch<DropboxImport>(`${this.getTeamRoute(teamId)}/dropbox/imports`, {method: 'post', body: JSON.stringify({path})});
+    };
+
+    getDropboxImport = (teamId: string, importId: string) => {
+        return this.doFetch<DropboxImport>(`${this.getTeamRoute(teamId)}/dropbox/imports/${importId}`, {method: 'get'});
     };
 
     createDropboxFolder = (teamId: string, path: string, name: string) => {

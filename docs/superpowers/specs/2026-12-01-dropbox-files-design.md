@@ -143,3 +143,32 @@ Server Logs. *(Builder's call; no new table.)*
 - Tests: server unit tests against a fake Dropbox HTTP server (listing, path escape rejection, team
   isolation, rename, delete, chunked upload and size limit, token refresh, OAuth state check); webapp
   tests for the `~dropbox` page and the console page.
+
+## Update 2026-12-02: previews, Download, and a copy in our Files
+
+The user asked for in-app previews, a direct Download, and that a Dropbox file opened or downloaded also
+lands in the team's own Files at the same relative path. Opening a Dropbox file must never open a new tab.
+This replaces the non-goals "no copy into Mattermost storage" and "no in-app preview or thumbnails".
+
+- **Thumbnails:** `GET /teams/{team_id}/dropbox/thumbnail?path=&size=` proxies Dropbox `get_thumbnail_v2`
+  (JPEG). The list shows them for images and videos, and the preview pane shows a larger one. When
+  Dropbox has none, the file icon is shown.
+- **Copy to Files:** `POST /teams/{team_id}/dropbox/imports {path}` streams `/2/files/download` into the
+  file store (never fully in memory) as a normal FileInfo in the team files channel, added with
+  `AddDriveFile`. The copy runs in the background so multi-GB videos are not cut by request timeouts. The
+  client polls `GET .../dropbox/imports/{id}` for progress. Running copies are cancelled when the server
+  stops. The size limit is `DropboxSettings.MaxUploadSizeMB`, not chat's `MaxFileSize`.
+- **Same relative path:** the first Dropbox folder must match a real top folder of the team template
+  (ignoring case), because the Files root shows only template folders. Each folder below it is matched by
+  name, ignoring case, or created.
+- **Fallback:** if the path cannot be used (a virtual top folder such as DROPBOX or PRODUCTION, no
+  matching top folder, a file at the Dropbox root, or a folder the member may not write), the copy goes
+  below the first plain or projects top folder the member can write. It lands in a folder named after
+  the template's DROPBOX folder, still mirroring the whole Dropbox path, e.g.
+  `05_PROJECTS/08_DROPBOX/02_PRODUCTION/EP01/x.mov`. The library is skipped.
+- **Reuse:** a System row per team and path (`dropbox_import_<hash>`) remembers the Dropbox `rev` and the
+  FileInfo of the last copy. Opening the same revision again reuses that copy while it is still in the
+  drive and visible to the member. A new revision is copied again next to the old one (`name (2).ext`).
+- **Open** copies (or reuses), then opens the standard file preview modal: images, the video player and
+  PDFs. **Download** copies, then starts the normal attachment download. The temporary-link route and its
+  new-tab code are gone.

@@ -113,6 +113,15 @@ export function EntryIcon({entry, large}: {entry: ExplorerEntry; large?: boolean
     }
     }
     const info = entry.fileInfo;
+    if (large && entry.thumbnailUrl) {
+        return (
+            <RemoteImage
+                className='ExplorerItems__thumb'
+                src={entry.thumbnailUrl}
+                extension={info?.extension ?? ''}
+            />
+        );
+    }
     if (large && info?.has_preview_image) {
         return (
             <img
@@ -124,6 +133,23 @@ export function EntryIcon({entry, large}: {entry: ExplorerEntry; large?: boolean
         );
     }
     return <div className={classNames('file-icon', getIconClassName(getFileType(info?.extension || '')), {small: !large})}/>;
+}
+
+/** An image served from elsewhere (a Dropbox thumbnail); the file's icon when it cannot be had. */
+export function RemoteImage({src, extension, alt = '', className}: {src: string; extension: string; alt?: string; className?: string}) {
+    const [failed, setFailed] = useState<string>();
+    if (failed === src) {
+        return <div className={classNames('file-icon', getIconClassName(getFileType(extension)))}/>;
+    }
+    return (
+        <img
+            className={className}
+            src={src}
+            alt={alt}
+            loading='lazy'
+            onError={() => setFailed(src)}
+        />
+    );
 }
 
 export function formatDate(intl: IntlShape, time: number) {
