@@ -24,7 +24,8 @@ jest.mock('@fullcalendar/react', () => {
         default: ReactLib.forwardRef((props: any, ref: any) => {
             ReactLib.useImperativeHandle(ref, () => ({getApi: () => ({gotoDate: jest.fn()})}));
             return (
-                <div>
+                <div data-testid='calendar'>
+                    <span data-testid='day-max-event-rows'>{String(props.dayMaxEventRows)}</span>
                     {props.events.map((e: any) => (
                         <button
                             key={e.id}
@@ -135,6 +136,23 @@ describe('PersonalNotesPage', () => {
         fireEvent.click(screen.getByText('fire-datesSet'));
         fireEvent.click(screen.getByRole('button', {name: 'Only mine'}));
         expect(getNotes).toHaveBeenCalledWith('team1', {from: '2026-10-26', to: '2026-12-06', only_mine: true});
+    });
+
+    test('days are expanded by default and the collapse choice persists', () => {
+        const rows = () => screen.getByTestId('day-max-event-rows').textContent;
+        const {unmount} = renderPage();
+        expect(rows()).toBe('false');
+        expect(screen.getByRole('button', {name: 'Collapse days'})).toHaveAttribute('aria-pressed', 'false');
+
+        fireEvent.click(screen.getByRole('button', {name: 'Collapse days'}));
+        expect(rows()).toBe('3');
+        expect(screen.getByRole('button', {name: 'Expand days'})).toHaveAttribute('aria-pressed', 'true');
+        unmount();
+
+        renderPage();
+        expect(rows()).toBe('3');
+        fireEvent.click(screen.getByRole('button', {name: 'Expand days'}));
+        expect(rows()).toBe('false');
     });
 
     test("a teammate's note opens read-only", async () => {

@@ -112,6 +112,22 @@
         white-space: normal;
     }
 
+    // Collapsed days: the "+N more" link and its popover follow the theme.
+    .fc .fc-daygrid-more-link {
+        color: var(--link-color);
+        font-weight: 600;
+    }
+
+    .fc .fc-popover {
+        border-color: rgba(var(--center-channel-color-rgb), 0.16);
+        background-color: var(--center-channel-bg);
+        color: var(--center-channel-color);
+    }
+
+    .fc .fc-popover-header {
+        background-color: rgba(var(--center-channel-color-rgb), 0.04);
+    }
+
     .fc-daygrid-event .PersonalNote__event {
         display: flex;
         overflow: visible;

@@ -29963,6 +29963,14 @@
     "defaultMessage": "Too many recipients",
     "description": "Title of the dialog shown when a persistent-notification message mentions more recipients than allowed."
   },
+  "personal_notes.days.collapse": {
+    "defaultMessage": "Collapse days",
+    "description": "Calendar page (personal notes): header button that limits each day cell to a few notes, the rest behind a \"+N more\" link."
+  },
+  "personal_notes.days.expand": {
+    "defaultMessage": "Expand days",
+    "description": "Calendar page (personal notes): header button that shows every note in each day cell, so busy days grow taller."
+  },
   "personal_notes.dialog.allDay": {
     "defaultMessage": "All day",
     "description": "Calendar page (personal notes): checkbox in the note dialog that makes a dated note all-day (no time)."
