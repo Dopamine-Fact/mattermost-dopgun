@@ -14,7 +14,7 @@ import {FormattedMessage, useIntl} from 'react-intl';
 import {useDispatch, useSelector} from 'react-redux';
 import {useLocation} from 'react-router-dom';
 
-import {BellOutlineIcon, LockOutlineIcon, PlusIcon} from '@mattermost/compass-icons/components';
+import {ArrowCollapseIcon, ArrowExpandIcon, BellOutlineIcon, LockOutlineIcon, PlusIcon} from '@mattermost/compass-icons/components';
 import type {PersonalNote} from '@mattermost/types/personal_notes';
 
 import {getMissingProfilesByIds} from 'mattermost-redux/actions/users';
@@ -55,6 +55,42 @@ function writeOnlyMine(userId: string, onlyMine: boolean) {
     }
 }
 
+const collapsedKey = (userId: string) => `personal_notes_collapsed_${userId}`;
+
+function readCollapsed(userId: string): boolean {
+    try {
+        return localStorage.getItem(collapsedKey(userId)) === 'true';
+    } catch {
+        return false;
+    }
+}
+
+function writeCollapsed(userId: string, collapsed: boolean) {
+    try {
+        localStorage.setItem(collapsedKey(userId), String(collapsed));
+    } catch {
+        // Storage can be unavailable (private windows); the choice just isn't remembered.
+    }
+}
+
+const weekendsKey = (userId: string) => `personal_notes_weekends_${userId}`;
+
+function readShowWeekends(userId: string): boolean {
+    try {
+        return localStorage.getItem(weekendsKey(userId)) !== 'false';
+    } catch {
+        return true;
+    }
+}
+
+function writeShowWeekends(userId: string, showWeekends: boolean) {
+    try {
+        localStorage.setItem(weekendsKey(userId), String(showWeekends));
+    } catch {
+        // Storage can be unavailable (private windows); the choice just isn't remembered.
+    }
+}
+
 const PersonalNotesPage = () => {
     const dispatch = useDispatch();
     const {formatMessage} = useIntl();
@@ -70,6 +106,8 @@ const PersonalNotesPage = () => {
 
     const [range, setRange] = useState<Range | null>(null);
     const [onlyMine, setOnlyMine] = useState(() => readOnlyMine(currentUserId));
+    const [collapsed, setCollapsed] = useState(() => readCollapsed(currentUserId));
+    const [showWeekends, setShowWeekends] = useState(() => readShowWeekends(currentUserId));
     const [notes, setNotes] = useState<PersonalNote[]>([]);
     const [undated, setUndated] = useState<PersonalNote[]>([]);
     const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -130,6 +168,16 @@ const PersonalNotesPage = () => {
     const changeFilter = (mine: boolean) => {
         setOnlyMine(mine);
         writeOnlyMine(currentUserId, mine);
+    };
+
+    const toggleCollapsed = () => {
+        setCollapsed(!collapsed);
+        writeCollapsed(currentUserId, !collapsed);
+    };
+
+    const toggleWeekends = () => {
+        setShowWeekends(!showWeekends);
+        writeShowWeekends(currentUserId, !showWeekends);
     };
 
     const openNew = (date: string, time: string) => {
@@ -223,6 +271,23 @@ const PersonalNotesPage = () => {
                 </div>
                 <button
                     type='button'
+                    className='btn btn-sm btn-tertiary'
+                    aria-pressed={collapsed}
+                    onClick={toggleCollapsed}
+                >
+                    {collapsed ? <ArrowExpandIcon size={16}/> : <ArrowCollapseIcon size={16}/>}
+                    {collapsed ? formatMessage({id: 'personal_notes.days.expand', defaultMessage: 'Expand days'}) : formatMessage({id: 'personal_notes.days.collapse', defaultMessage: 'Collapse days'})}
+                </button>
+                <button
+                    type='button'
+                    className='btn btn-sm btn-tertiary'
+                    aria-pressed={!showWeekends}
+                    onClick={toggleWeekends}
+                >
+                    {showWeekends ? formatMessage({id: 'personal_notes.weekends.hide', defaultMessage: 'Hide weekends'}) : formatMessage({id: 'personal_notes.weekends.show', defaultMessage: 'Show weekends'})}
+                </button>
+                <button
+                    type='button'
                     className='btn btn-primary btn-sm'
                     onClick={() => openNew(toLocalDateString(new Date()), '')}
                 >
@@ -251,6 +316,8 @@ const PersonalNotesPage = () => {
                     locale={locale}
                     firstDay={1}
                     height='auto'
+                    dayMaxEventRows={collapsed ? 3 : false}
+                    weekends={showWeekends}
                     eventTimeFormat={{hour: '2-digit', minute: '2-digit', hour12: !militaryTime}}
                     slotLabelFormat={{hour: '2-digit', minute: '2-digit', hour12: !militaryTime}}
                     events={events}
