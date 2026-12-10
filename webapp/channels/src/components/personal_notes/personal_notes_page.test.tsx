@@ -25,8 +25,30 @@ jest.mock('@fullcalendar/react', () => {
             ReactLib.useImperativeHandle(ref, () => ({getApi: () => ({gotoDate: jest.fn()})}));
             return (
                 <div data-testid='calendar'>
-                    <span data-testid='day-max-event-rows'>{String(props.dayMaxEventRows)}</span>
                     <span data-testid='weekends'>{String(props.weekends)}</span>
+                    <div className='fc-dayGridMonth-view'>
+                        <table>
+                            <thead>
+                                <tr>
+                                    {['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].slice(0, props.weekends ? 7 : 5).map((day) => (
+                                        <th
+                                            key={day}
+                                            className={`fc-col-header-cell fc-day-${day}`}
+                                        >
+                                            {day}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                        </table>
+                        <div className='fc-daygrid-body'>
+                            <table>
+                                <tbody>
+                                    <tr><td><div className='fc-daygrid-day-frame'/></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                     {props.events.map((e: any) => (
                         <button
                             key={e.id}
@@ -139,23 +161,6 @@ describe('PersonalNotesPage', () => {
         expect(getNotes).toHaveBeenCalledWith('team1', {from: '2026-10-26', to: '2026-12-06', only_mine: true});
     });
 
-    test('days are expanded by default and the collapse choice persists', () => {
-        const rows = () => screen.getByTestId('day-max-event-rows').textContent;
-        const {unmount} = renderPage();
-        expect(rows()).toBe('false');
-        expect(screen.getByRole('button', {name: 'Collapse days'})).toHaveAttribute('aria-pressed', 'false');
-
-        fireEvent.click(screen.getByRole('button', {name: 'Collapse days'}));
-        expect(rows()).toBe('3');
-        expect(screen.getByRole('button', {name: 'Expand days'})).toHaveAttribute('aria-pressed', 'true');
-        unmount();
-
-        renderPage();
-        expect(rows()).toBe('3');
-        fireEvent.click(screen.getByRole('button', {name: 'Expand days'}));
-        expect(rows()).toBe('false');
-    });
-
     test('weekends are shown by default and the hide choice persists', () => {
         const weekends = () => screen.getByTestId('weekends').textContent;
         const {unmount} = renderPage();
@@ -171,6 +176,39 @@ describe('PersonalNotesPage', () => {
         expect(weekends()).toBe('false');
         fireEvent.click(screen.getByRole('button', {name: 'Show weekends'}));
         expect(weekends()).toBe('true');
+    });
+
+    test('grid lines resize columns and rows from the keyboard, persist, and reset on double-click', () => {
+        const wrapper = () => screen.getByTestId('calendar').parentElement!;
+        const {unmount} = renderPage();
+        const monTue = screen.getByRole('separator', {name: 'Resize mon column'});
+        expect(monTue).toHaveAttribute('aria-orientation', 'vertical');
+        expect(monTue).toHaveAttribute('tabindex', '0');
+        expect(screen.getAllByRole('separator', {name: /column/})).toHaveLength(6);
+
+        fireEvent.keyDown(monTue, {key: 'ArrowRight'});
+        expect(JSON.parse(localStorage.getItem('personal_notes_sizes_me')!).cols).toEqual({mon: 1.1, tue: 0.9});
+        expect(parseFloat(wrapper().style.getPropertyValue('--pn-col-mon'))).toBeCloseTo(110 / 7);
+
+        const week = screen.getByRole('separator', {name: 'Resize week 1'});
+        expect(week).toHaveAttribute('aria-orientation', 'horizontal');
+        fireEvent.keyDown(week, {key: 'ArrowDown'});
+        expect(wrapper().style.getPropertyValue('--pn-row-1')).toBe('48px');
+        unmount();
+
+        renderPage();
+        expect(wrapper().style.getPropertyValue('--pn-row-1')).toBe('48px');
+        fireEvent.doubleClick(screen.getByRole('separator', {name: 'Resize mon column'}));
+        fireEvent.doubleClick(screen.getByRole('separator', {name: 'Resize week 1'}));
+        expect(JSON.parse(localStorage.getItem('personal_notes_sizes_me')!)).toEqual({cols: {}, rows: {}});
+        expect(wrapper().style.getPropertyValue('--pn-row-1')).toBe('');
+    });
+
+    test('hiding weekends drops their columns from the widths', () => {
+        renderPage();
+        fireEvent.click(screen.getByRole('button', {name: 'Hide weekends'}));
+        expect(screen.getAllByRole('separator', {name: /column/})).toHaveLength(4);
+        expect(screen.getByTestId('calendar').parentElement!.style.getPropertyValue('--pn-col-mon')).toBe('20%');
     });
 
     test("a teammate's note opens read-only", async () => {

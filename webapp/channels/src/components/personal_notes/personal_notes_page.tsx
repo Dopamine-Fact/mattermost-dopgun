@@ -14,7 +14,7 @@ import {FormattedMessage, useIntl} from 'react-intl';
 import {useDispatch, useSelector} from 'react-redux';
 import {useLocation} from 'react-router-dom';
 
-import {ArrowCollapseIcon, ArrowExpandIcon, BellOutlineIcon, LockOutlineIcon, PlusIcon} from '@mattermost/compass-icons/components';
+import {BellOutlineIcon, LockOutlineIcon, PlusIcon} from '@mattermost/compass-icons/components';
 import type {PersonalNote} from '@mattermost/types/personal_notes';
 
 import {getMissingProfilesByIds} from 'mattermost-redux/actions/users';
@@ -27,9 +27,12 @@ import {displayUsername} from 'mattermost-redux/utils/user_utils';
 import {getCurrentLocale} from 'selectors/i18n';
 import {isUseMilitaryTime} from 'selectors/preferences';
 
+import {WEEKDAYS, readSizes, sizeVars, writeSizes} from './calendar_sizes';
+import type {CalendarSizes} from './calendar_sizes';
 import NoteDialog from './note_dialog';
 import {NoteTagAvatars} from './note_tags';
 import {NO_REMINDER, dropToPatch, noteToEvent, toLocalDateString, toLocalTimeString} from './note_utils';
+import ResizeHandles from './resize_handles';
 import UndatedList from './undated_list';
 
 import './personal_notes.scss';
@@ -55,23 +58,7 @@ function writeOnlyMine(userId: string, onlyMine: boolean) {
     }
 }
 
-const collapsedKey = (userId: string) => `personal_notes_collapsed_${userId}`;
-
-function readCollapsed(userId: string): boolean {
-    try {
-        return localStorage.getItem(collapsedKey(userId)) === 'true';
-    } catch {
-        return false;
-    }
-}
-
-function writeCollapsed(userId: string, collapsed: boolean) {
-    try {
-        localStorage.setItem(collapsedKey(userId), String(collapsed));
-    } catch {
-        // Storage can be unavailable (private windows); the choice just isn't remembered.
-    }
-}
+const WORKDAYS = WEEKDAYS.slice(0, 5);
 
 const weekendsKey = (userId: string) => `personal_notes_weekends_${userId}`;
 
@@ -106,8 +93,8 @@ const PersonalNotesPage = () => {
 
     const [range, setRange] = useState<Range | null>(null);
     const [onlyMine, setOnlyMine] = useState(() => readOnlyMine(currentUserId));
-    const [collapsed, setCollapsed] = useState(() => readCollapsed(currentUserId));
     const [showWeekends, setShowWeekends] = useState(() => readShowWeekends(currentUserId));
+    const [sizes, setSizes] = useState(() => readSizes(currentUserId));
     const [notes, setNotes] = useState<PersonalNote[]>([]);
     const [undated, setUndated] = useState<PersonalNote[]>([]);
     const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -170,15 +157,19 @@ const PersonalNotesPage = () => {
         writeOnlyMine(currentUserId, mine);
     };
 
-    const toggleCollapsed = () => {
-        setCollapsed(!collapsed);
-        writeCollapsed(currentUserId, !collapsed);
-    };
-
     const toggleWeekends = () => {
         setShowWeekends(!showWeekends);
         writeShowWeekends(currentUserId, !showWeekends);
     };
+
+    const visibleDays = showWeekends ? WEEKDAYS : WORKDAYS;
+
+    const changeSizes = useCallback((next: CalendarSizes, commit: boolean) => {
+        setSizes(next);
+        if (commit) {
+            writeSizes(currentUserId, next);
+        }
+    }, [currentUserId]);
 
     const openNew = (date: string, time: string) => {
         setDialog({note: {title: '', message: '', date, time, visibility: 'private', remind_minutes: NO_REMINDER}, readOnly: false});
@@ -272,15 +263,6 @@ const PersonalNotesPage = () => {
                 <button
                     type='button'
                     className='btn btn-sm btn-tertiary'
-                    aria-pressed={collapsed}
-                    onClick={toggleCollapsed}
-                >
-                    {collapsed ? <ArrowExpandIcon size={16}/> : <ArrowCollapseIcon size={16}/>}
-                    {collapsed ? formatMessage({id: 'personal_notes.days.expand', defaultMessage: 'Expand days'}) : formatMessage({id: 'personal_notes.days.collapse', defaultMessage: 'Collapse days'})}
-                </button>
-                <button
-                    type='button'
-                    className='btn btn-sm btn-tertiary'
                     aria-pressed={!showWeekends}
                     onClick={toggleWeekends}
                 >
@@ -306,7 +288,10 @@ const PersonalNotesPage = () => {
                     {error}
                 </div>
             )}
-            <div className='PersonalNotes__calendar'>
+            <div
+                className='PersonalNotes__calendar'
+                style={sizeVars(sizes, visibleDays) as React.CSSProperties}
+            >
                 <FullCalendar
                     ref={calendarRef}
                     plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
@@ -316,7 +301,6 @@ const PersonalNotesPage = () => {
                     locale={locale}
                     firstDay={1}
                     height='auto'
-                    dayMaxEventRows={collapsed ? 3 : false}
                     weekends={showWeekends}
                     eventTimeFormat={{hour: '2-digit', minute: '2-digit', hour12: !militaryTime}}
                     slotLabelFormat={{hour: '2-digit', minute: '2-digit', hour12: !militaryTime}}
@@ -327,6 +311,11 @@ const PersonalNotesPage = () => {
                     eventClick={handleEventClick}
                     eventDrop={handleEventDrop}
                     eventDurationEditable={false}
+                />
+                <ResizeHandles
+                    sizes={sizes}
+                    visible={visibleDays}
+                    onChange={changeSizes}
                 />
             </div>
             <UndatedList
