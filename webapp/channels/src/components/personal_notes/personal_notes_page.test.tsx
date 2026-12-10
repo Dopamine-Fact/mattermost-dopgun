@@ -26,6 +26,7 @@ jest.mock('@fullcalendar/react', () => {
             return (
                 <div data-testid='calendar'>
                     <span data-testid='day-max-event-rows'>{String(props.dayMaxEventRows)}</span>
+                    <span data-testid='weekends'>{String(props.weekends)}</span>
                     {props.events.map((e: any) => (
                         <button
                             key={e.id}
@@ -153,6 +154,23 @@ describe('PersonalNotesPage', () => {
         expect(rows()).toBe('3');
         fireEvent.click(screen.getByRole('button', {name: 'Expand days'}));
         expect(rows()).toBe('false');
+    });
+
+    test('weekends are shown by default and the hide choice persists', () => {
+        const weekends = () => screen.getByTestId('weekends').textContent;
+        const {unmount} = renderPage();
+        expect(weekends()).toBe('true');
+        expect(screen.getByRole('button', {name: 'Hide weekends'})).toHaveAttribute('aria-pressed', 'false');
+
+        fireEvent.click(screen.getByRole('button', {name: 'Hide weekends'}));
+        expect(weekends()).toBe('false');
+        expect(screen.getByRole('button', {name: 'Show weekends'})).toHaveAttribute('aria-pressed', 'true');
+        unmount();
+
+        renderPage();
+        expect(weekends()).toBe('false');
+        fireEvent.click(screen.getByRole('button', {name: 'Show weekends'}));
+        expect(weekends()).toBe('true');
     });
 
     test("a teammate's note opens read-only", async () => {

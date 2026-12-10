@@ -30151,6 +30151,14 @@
     "defaultMessage": "Team",
     "description": "Calendar page (personal notes): visibility option: every team member sees the note; only the owner can edit it."
   },
+  "personal_notes.weekends.hide": {
+    "defaultMessage": "Hide weekends",
+    "description": "Calendar page (personal notes): header button that hides the Saturday and Sunday columns."
+  },
+  "personal_notes.weekends.show": {
+    "defaultMessage": "Show weekends",
+    "description": "Calendar page (personal notes): header button that shows the Saturday and Sunday columns again."
+  },
   "pluggable.errorOccurred": {
     "defaultMessage": "An error occurred in the {pluginId} plugin.",
     "description": "Error message rendered in place of a plugin's UI component that crashed; {pluginId} is the plugin's identifier."
