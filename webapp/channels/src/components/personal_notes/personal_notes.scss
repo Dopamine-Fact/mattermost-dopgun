@@ -112,20 +112,20 @@
         white-space: normal;
     }
 
-    // Collapsed days: the "+N more" link and its popover follow the theme.
-    .fc .fc-daygrid-more-link {
-        color: var(--link-color);
-        font-weight: 600;
-    }
+    // Drag-resized month view (calendar_sizes.ts). FullCalendar's tables use table-layout: fixed, so the same
+    // width on the header cells and the body cells keeps both tables aligned. Unset rows keep FullCalendar's min-height.
+    .fc-dayGridMonth-view {
+        @each $day in mon, tue, wed, thu, fri, sat, sun {
+            .fc-day-#{$day}:is(.fc-col-header-cell, .fc-daygrid-day) {
+                width: var(--pn-col-#{$day}, auto);
+            }
+        }
 
-    .fc .fc-popover {
-        border-color: rgba(var(--center-channel-color-rgb), 0.16);
-        background-color: var(--center-channel-bg);
-        color: var(--center-channel-color);
-    }
-
-    .fc .fc-popover-header {
-        background-color: rgba(var(--center-channel-color-rgb), 0.04);
+        @for $row from 1 through 6 {
+            .fc-daygrid-body tbody > tr:nth-child(#{$row}) .fc-daygrid-day-frame {
+                min-height: var(--pn-row-#{$row}, 100%);
+            }
+        }
     }
 
     .fc-daygrid-event .PersonalNote__event {
@@ -166,6 +166,37 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
+    }
+}
+
+.PersonalNotes__calendar {
+    position: relative;
+}
+
+.PersonalNotes__resizer {
+    position: absolute;
+    z-index: 4; // above FullCalendar's sticky header (3)
+    background: no-repeat center;
+    touch-action: none;
+
+    &--col {
+        width: 8px;
+        margin-left: -4px;
+        background-size: 2px 100%;
+        cursor: col-resize;
+    }
+
+    &--row {
+        height: 8px;
+        margin-top: -4px;
+        background-size: 100% 2px;
+        cursor: row-resize;
+    }
+
+    &:hover,
+    &:focus-visible,
+    &.active {
+        background-image: linear-gradient(var(--button-bg), var(--button-bg));
     }
 }
 

@@ -29963,14 +29963,6 @@
     "defaultMessage": "Too many recipients",
     "description": "Title of the dialog shown when a persistent-notification message mentions more recipients than allowed."
   },
-  "personal_notes.days.collapse": {
-    "defaultMessage": "Collapse days",
-    "description": "Calendar page (personal notes): header button that limits each day cell to a few notes, the rest behind a \"+N more\" link."
-  },
-  "personal_notes.days.expand": {
-    "defaultMessage": "Expand days",
-    "description": "Calendar page (personal notes): header button that shows every note in each day cell, so busy days grow taller."
-  },
   "personal_notes.dialog.allDay": {
     "defaultMessage": "All day",
     "description": "Calendar page (personal notes): checkbox in the note dialog that makes a dated note all-day (no time)."
@@ -30110,6 +30102,14 @@
   "personal_notes.reminder.onTheDay": {
     "defaultMessage": "On the day at 09:00",
     "description": "Calendar page (personal notes): reminder option for an all-day note."
+  },
+  "personal_notes.resize.column": {
+    "defaultMessage": "Resize {day} column",
+    "description": "Calendar page (personal notes): screen-reader label of the draggable line between two day columns in month view; arrow keys widen or narrow the column. {day} is the short weekday name shown in the column header."
+  },
+  "personal_notes.resize.row": {
+    "defaultMessage": "Resize week {number}",
+    "description": "Calendar page (personal notes): screen-reader label of the draggable line under a week row in month view; arrow keys make the row taller or shorter. {number} is the row's position in the month, starting at 1."
   },
   "personal_notes.sidebarLink": {
     "defaultMessage": "Calendar",
