@@ -1168,6 +1168,11 @@ func addUnknownConfigKeys(t *testing.T, cfgData []byte) []byte {
 	require.True(t, ok)
 	elasticsearchSettings["BulkIndexingTimeWindowSeconds"] = 30
 
+	serviceSettings, ok := raw["ServiceSettings"].(map[string]any)
+	require.True(t, ok)
+	serviceSettings["EnableGifPicker"] = true
+	serviceSettings["GiphySdkKey"] = "removed-giphy-key"
+
 	updated, err := json.Marshal(raw)
 	require.NoError(t, err)
 
@@ -1227,6 +1232,11 @@ func TestFileStoreUnknownConfigKeys(t *testing.T) {
 		elasticsearchSettings, ok := actualRaw["ElasticsearchSettings"].(map[string]any)
 		require.True(t, ok)
 		assert.NotContains(t, elasticsearchSettings, "BulkIndexingTimeWindowSeconds")
+
+		serviceSettings, ok := actualRaw["ServiceSettings"].(map[string]any)
+		require.True(t, ok)
+		assert.NotContains(t, serviceSettings, "EnableGifPicker")
+		assert.NotContains(t, serviceSettings, "GiphySdkKey")
 	})
 }
 

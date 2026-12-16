@@ -22,9 +22,6 @@ describe('Link tooltips', () => {
             PluginSettings: {
                 Enable: true,
             },
-            ServiceSettings: {
-                EnableGifPicker: true,
-            },
             FileSettings: {
                 EnablePublicLink: true,
             },

@@ -3052,7 +3052,6 @@
   "admin.permissions.sysconsole_section_integrations.name": "Bütünleştirmeler",
   "admin.permissions.sysconsole_section_integrations_bot_accounts.name": "Bot hesapları",
   "admin.permissions.sysconsole_section_integrations_cors.name": "Kaynaklar arası istekler (CORS)",
-  "admin.permissions.sysconsole_section_integrations_gif.name": "GIF",
   "admin.permissions.sysconsole_section_integrations_integration_management.name": "Bütünleştirme yönetimi",
   "admin.permissions.sysconsole_section_plugins.description": "Kurulu uygulama eklerini ve yapılandırmalarını gözden geçirebilir.",
   "admin.permissions.sysconsole_section_plugins.name": "Uygulama ekleri yöneticisi",

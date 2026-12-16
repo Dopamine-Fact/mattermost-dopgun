@@ -338,15 +338,6 @@
         ]
     },
     {
-        "section": "integrations.gif",
-        "disabledInputs": [
-            {
-                "path": "/admin_console/integrations/gif",
-                "selector": "ServiceSettings.EnableGifPickertrue"
-            }
-        ]
-    },
-    {
         "section": "integrations.cors",
         "disabledInputs": [
             {

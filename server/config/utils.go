@@ -113,10 +113,6 @@ func Desanitize(actual, target *model.Config) {
 		target.ServiceSettings.GoogleDeveloperKey = actual.ServiceSettings.GoogleDeveloperKey
 	}
 
-	if target.ServiceSettings.GiphySdkKey != nil && *target.ServiceSettings.GiphySdkKey == model.FakeSetting {
-		target.ServiceSettings.GiphySdkKey = actual.ServiceSettings.GiphySdkKey
-	}
-
 	if target.CacheSettings.RedisPassword != nil && *target.CacheSettings.RedisPassword == model.FakeSetting {
 		target.CacheSettings.RedisPassword = actual.CacheSettings.RedisPassword
 	}

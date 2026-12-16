@@ -366,12 +366,6 @@ export const sectionStrings: Record<string, Record<string, MessageDescriptor>> =
             defaultMessage: 'Bot Accounts',
         },
     }),
-    integrations_gif: defineMessages({
-        name: {
-            id: 'admin.permissions.sysconsole_section_integrations_gif.name',
-            defaultMessage: 'GIF',
-        },
-    }),
     integrations_cors: defineMessages({
         name: {
             id: 'admin.permissions.sysconsole_section_integrations_cors.name',

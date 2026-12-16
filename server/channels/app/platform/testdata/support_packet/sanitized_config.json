@@ -63,8 +63,6 @@
         "WebsocketSecurePort": null,
         "WebsocketPort": null,
         "WebserverMode": null,
-        "EnableGifPicker": null,
-        "GiphySdkKey": null,
         "EnableCustomEmoji": null,
         "EnableEmojiPicker": null,
         "PostEditTimeLimit": null,

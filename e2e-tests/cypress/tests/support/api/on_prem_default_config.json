@@ -58,8 +58,6 @@
         "WebsocketSecurePort": 443,
         "WebsocketPort": 80,
         "WebserverMode": "gzip",
-        "EnableGifPicker": false,
-        "GiphySdkKey": "s0glxvzVg9azvPipKxcPLpXV0q1x1fVP",
         "EnableCustomEmoji": false,
         "EnableEmojiPicker": true,
         "PostEditTimeLimit": -1,

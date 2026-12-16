@@ -15,7 +15,6 @@ test('should install and enable demo plugin from URL', async ({pw}) => {
     await adminClient.patchConfig({
         FileSettings: {EnablePublicLink: true},
         ServiceSettings: {
-            EnableGifPicker: true,
             EnableOnboardingFlow: false,
             EnableTutorial: false,
         },

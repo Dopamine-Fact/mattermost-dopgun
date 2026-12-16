@@ -126,7 +126,6 @@ const sectionsList: SystemSection[] = [
         subsections: [
             {name: 'integrations_integration_management'},
             {name: 'integrations_bot_accounts'},
-            {name: 'integrations_gif'},
             {name: 'integrations_cors'},
         ],
     },

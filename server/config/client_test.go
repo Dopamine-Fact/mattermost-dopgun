@@ -340,20 +340,6 @@ func TestGetClientConfig(t *testing.T) {
 			nil,
 		},
 		{
-			"test key for GiphySdkKey",
-			&model.Config{
-				ServiceSettings: model.ServiceSettings{
-					GiphySdkKey: new(""),
-				},
-			},
-			"",
-			nil,
-			map[string]string{
-				"GiphySdkKey": model.ServiceSettingsDefaultGiphySdkKeyTest,
-			},
-			nil,
-		},
-		{
 			"report a problem values",
 			&model.Config{
 				SupportSettings: model.SupportSettings{

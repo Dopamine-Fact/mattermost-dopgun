@@ -77,7 +77,6 @@ export type ClientConfig = {
     EnableFileAttachments: string;
     EnableFileSearch: string;
     EnableFile: string;
-    EnableGifPicker: string;
     EnableGuestAccounts: string;
     EnableGuestMagicLink: string;
     EnableIncomingWebhooks: string;
@@ -148,7 +147,6 @@ export type ClientConfig = {
     FeatureFlagProductRail: string;
 
     ForgotPasswordLink: string;
-    GiphySdkKey: string;
     GoogleDeveloperKey: string;
     GuestAccountsEnforceMultifactorAuthentication: string;
     HasImageProxy: string;
@@ -383,8 +381,6 @@ export type ServiceSettings = {
     WebserverMode: string;
     EnableCustomEmoji: boolean;
     EnableEmojiPicker: boolean;
-    EnableGifPicker: boolean;
-    GiphySdkKey: string;
     PostEditTimeLimit: number;
     TimeBetweenUserTypingUpdatesMilliseconds: number;
     EnableCrossTeamSearch: boolean;

@@ -9,7 +9,6 @@ Review and manage the following integration configuration options in the System 
 
 - [Integrations management](#integrations-management)
 - [Bot Accounts](#bot-accounts)
-- [GIF](#gif)
 - [CORS](#cors)
 
 <Tip>
@@ -321,35 +320,6 @@ Access the following configuration settings in the System Console by going to **
 </tr>
 </tbody>
 </table>
-
-------------------------------------------------------------------------------------------------------------------------
-
-## GIF
-
-Access the following configuration settings in the System Console by going to **Integrations \> GIF**.
-
-### Enable GIF picker
-
-**True**: Allow users to select GIFs from the emoji picker via a GIPHY integration.
-
-**False**: GIFs cannot be selected in the emoji picker.
-
-<table style={{width: '91%'}}>
-<colgroup>
-<col style={{width: '90%'}} />
-</colgroup>
-<tbody>
-<tr>
-<td>This feature's <code>config.json</code> setting is <code>"EnableGifPicker": true</code> with options <code>true</code> and <code>false</code>.</td>
-</tr>
-</tbody>
-</table>
-
-<Important>
-
-[Link previews](/administration-guide/configure/site-configuration-settings#enable-message-link-previews) must be enabled in order to display GIF link previews. Mattermost deployments restricted to access behind a firewall must open port 443 (for all request types) for this feature to work.
-
-</Important>
 
 ------------------------------------------------------------------------------------------------------------------------
 

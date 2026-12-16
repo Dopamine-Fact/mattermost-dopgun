@@ -350,6 +350,7 @@ var PermissionSysconsoleWriteIntegrationsIntegrationManagement *Permission
 var PermissionSysconsoleReadIntegrationsBotAccounts *Permission
 var PermissionSysconsoleWriteIntegrationsBotAccounts *Permission
 
+// DEPRECATED: the GIF picker was removed. Kept so roles that still carry these IDs stay valid.
 var PermissionSysconsoleReadIntegrationsGif *Permission
 var PermissionSysconsoleWriteIntegrationsGif *Permission
 
@@ -2483,7 +2484,6 @@ func initializePermissions() {
 		PermissionSysconsoleReadPlugins,
 		PermissionSysconsoleReadIntegrationsIntegrationManagement,
 		PermissionSysconsoleReadIntegrationsBotAccounts,
-		PermissionSysconsoleReadIntegrationsGif,
 		PermissionSysconsoleReadIntegrationsCors,
 		PermissionSysconsoleReadComplianceDataRetentionPolicy,
 		PermissionSysconsoleReadComplianceComplianceExport,
@@ -2543,7 +2543,6 @@ func initializePermissions() {
 		PermissionSysconsoleWritePlugins,
 		PermissionSysconsoleWriteIntegrationsIntegrationManagement,
 		PermissionSysconsoleWriteIntegrationsBotAccounts,
-		PermissionSysconsoleWriteIntegrationsGif,
 		PermissionSysconsoleWriteIntegrationsCors,
 		PermissionSysconsoleWriteComplianceDataRetentionPolicy,
 		PermissionSysconsoleWriteComplianceComplianceExport,
@@ -2758,6 +2757,8 @@ func initializePermissions() {
 		PermissionManagePostBleveIndexesJob,
 		PermissionSysconsoleReadExperimentalBleve,
 		PermissionSysconsoleWriteExperimentalBleve,
+		PermissionSysconsoleReadIntegrationsGif,
+		PermissionSysconsoleWriteIntegrationsGif,
 	}
 
 	PlaybookScopedPermissions := []*Permission{

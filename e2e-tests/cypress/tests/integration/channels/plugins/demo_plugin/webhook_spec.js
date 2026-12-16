@@ -28,9 +28,6 @@ describe('Demo plugin - Webhook events', () => {
             PluginSettings: {
                 Enable: true,
             },
-            ServiceSettings: {
-                EnableGifPicker: true,
-            },
             FileSettings: {
                 EnablePublicLink: true,
             },

@@ -88,8 +88,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
 	props["SQLDriverName"] = *c.SqlSettings.DriverName
 
 	props["EnableEmojiPicker"] = strconv.FormatBool(*c.ServiceSettings.EnableEmojiPicker)
-	props["EnableGifPicker"] = strconv.FormatBool(*c.ServiceSettings.EnableGifPicker)
-	props["GiphySdkKey"] = getGiphySdkKey(c.ServiceSettings)
 	props["MaxFileSize"] = strconv.FormatInt(*c.FileSettings.MaxFileSize, 10)
 
 	props["MaxNotificationsPerChannel"] = strconv.FormatInt(*c.TeamSettings.MaxNotificationsPerChannel, 10)
@@ -451,18 +449,4 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
 	}
 
 	return props
-}
-
-func getGiphySdkKey(ss model.ServiceSettings) string {
-	if model.GetServiceEnvironment() == model.ServiceEnvironmentProduction {
-		if *ss.GiphySdkKey != "" {
-			return *ss.GiphySdkKey
-		}
-
-		return model.MattermostGiphySdkKey
-	} else if model.GetServiceEnvironment() == model.ServiceEnvironmentDev || model.GetServiceEnvironment() == model.ServiceEnvironmentTest {
-		return model.ServiceSettingsDefaultGiphySdkKeyTest
-	}
-
-	return ""
 }

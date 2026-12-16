@@ -151,7 +151,6 @@ export async function ensureDemoPlugin(options: EnsureDemoPluginOptions = {}): P
     // EnableUploads is likewise absent: SERVER_ENV_BASELINE owns it and the API 403s on change.
     await adminClient.patchConfig({
         FileSettings: {EnablePublicLink: true},
-        ServiceSettings: {EnableGifPicker: true},
         PluginSettings: {
             Enable: true,
             AllowInsecureDownloadURL: true,

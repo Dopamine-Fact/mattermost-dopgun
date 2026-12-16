@@ -12539,10 +12539,6 @@
     "defaultMessage": "CORS",
     "description": "Name of the CORS (cross-origin requests) integrations subsection in the admin role privileges list; CORS is an acronym, usually left untranslated."
   },
-  "admin.permissions.sysconsole_section_integrations_gif.name": {
-    "defaultMessage": "GIF",
-    "description": "Name of the GIF integration subsection in the admin role privileges list; GIF refers to animated image support."
-  },
   "admin.permissions.sysconsole_section_integrations_integration_management.name": {
     "defaultMessage": "Integration Management",
     "description": "Name of the 'Integration Management' integrations subsection in the admin role privileges list."

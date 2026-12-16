@@ -19,9 +19,6 @@ describe('Messaging', () => {
         cy.shouldNotRunOnCloudEdition();
         cy.shouldHavePluginUploadEnabled();
         cy.apiUpdateConfig({
-            ServiceSettings: {
-                EnableGifPicker: true,
-            },
             FileSettings: {
                 EnablePublicLink: true,
             },

@@ -1,8 +1,7 @@
 {
     "ServiceSettings": {
         "EnableOAuthServiceProvider": true,
-        "EnableDeveloper": false,
-        "EnableGifPicker": true
+        "EnableDeveloper": false
     },
     "SqlSettings": {
         "DriverName": "postgres",
