@@ -3,7 +3,7 @@
 
 import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {useIntl} from 'react-intl';
-import {useSelector} from 'react-redux';
+import {useDispatch, useSelector} from 'react-redux';
 
 import type {ServerError} from '@mattermost/types/errors';
 import type {FileInfo} from '@mattermost/types/files';
@@ -13,6 +13,7 @@ import {getChannel} from 'mattermost-redux/selectors/entities/channels';
 import {haveIChannelPermission} from 'mattermost-redux/selectors/entities/roles';
 import {sortFileInfos} from 'mattermost-redux/utils/file_utils';
 
+import {onSubmit} from 'actions/views/create_comment';
 import {getCurrentLocale} from 'selectors/i18n';
 
 import {useRenderPermission} from 'components/common/hooks/useRenderPermission';
@@ -20,6 +21,8 @@ import FilePreview from 'components/file_preview';
 import type {FilePreviewInfo} from 'components/file_preview/file_preview';
 import FileUpload from 'components/file_upload';
 import type {FileUpload as FileUploadClass, TextEditorLocationType} from 'components/file_upload/file_upload';
+
+import {getDraftKey, isAutoSend, setAutoSend} from 'utils/background_uploads';
 
 import type {GlobalState} from 'types/store';
 import type {PostDraft} from 'types/store/draft';
@@ -42,6 +45,7 @@ const useUploadFiles = (
     isPostBeingEdited?: boolean,
 ): [React.ReactNode, React.ReactNode] => {
     const intl = useIntl();
+    const dispatch = useDispatch();
     const locale = useSelector(getCurrentLocale);
     const canEditAttachments = useSelector((state: GlobalState) => {
         const channel = getChannel(state, channelId);
@@ -98,7 +102,19 @@ const useUploadFiles = (
         };
 
         handleDraftChange(modifiedDraft, {instant: true});
-    }, [locale, handleDraftChange, storedDrafts]);
+
+        // Runs from the upload's callback, so it sends even when the user is in another channel by now
+        if (!isPostBeingEdited && uploadsInProgress.length === 0 && isAutoSend(key)) {
+            setAutoSend(key, false);
+            dispatch(onSubmit(channelId, rootId || '', modifiedDraft, {})).then((result) => {
+                if (result.error) {
+                    setServerError(result.error as ServerError);
+                    return;
+                }
+                handleDraftChange({message: '', fileInfos: [], uploadsInProgress: [], createAt: 0, updateAt: 0, channelId, rootId: rootId || ''}, {instant: true});
+            });
+        }
+    }, [locale, handleDraftChange, storedDrafts, isPostBeingEdited, dispatch, setServerError]);
 
     const handleUploadStart = useCallback((clientIds: string[]) => {
         const uploadsInProgress = [...draft.uploadsInProgress, ...clientIds];
@@ -115,7 +131,7 @@ const useUploadFiles = (
 
     const handleUploadError = useCallback((uploadError: string | ServerError | null, clientId?: string, channelId = '', rootId = '') => {
         if (clientId) {
-            const id = rootId || channelId;
+            const id = getDraftKey(channelId, rootId);
             const storedDraft = storedDrafts.current[id];
             if (storedDraft) {
                 const modifiedDraft = {...storedDraft};

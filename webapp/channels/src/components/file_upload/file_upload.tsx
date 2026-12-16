@@ -25,6 +25,7 @@ import KeyboardShortcutSequence, {KEYBOARD_SHORTCUTS} from 'components/keyboard_
 import Menu from 'components/widgets/menu/menu';
 import MenuWrapper from 'components/widgets/menu/menu_wrapper';
 
+import {abortUpload, addUpload, removeUpload, setUploadPercent} from 'utils/background_uploads';
 import Constants from 'utils/constants';
 import DelayedAction from 'utils/delayed_action';
 import dragster from 'utils/dragster';
@@ -172,7 +173,6 @@ export type Props = {
 };
 
 type State = {
-    requests: Record<string, XMLHttpRequest>;
     menuOpen: boolean;
 };
 
@@ -188,7 +188,6 @@ export class FileUpload extends PureComponent<Props, State> {
     constructor(props: Props) {
         super(props);
         this.state = {
-            requests: {},
             menuOpen: false,
         };
         this.fileInput = React.createRef();
@@ -257,17 +256,13 @@ export class FileUpload extends PureComponent<Props, State> {
 
     fileUploadSuccess = (data: FileUploadResponse, channelId: string, currentRootId: string) => {
         if (data) {
+            data.client_ids.forEach(removeUpload);
             this.props.onFileUpload(data.file_infos, data.client_ids, channelId, currentRootId);
-
-            const requests = Object.assign({}, this.state.requests);
-            for (let j = 0; j < data.client_ids.length; j++) {
-                Reflect.deleteProperty(requests, data.client_ids[j]);
-            }
-            this.setState({requests});
         }
     };
 
     fileUploadFail = (err: string | ServerError, clientId: string, channelId: string, currentRootId: string) => {
+        removeUpload(clientId);
         this.props.onUploadError(err, clientId, channelId, currentRootId);
     };
 
@@ -330,12 +325,24 @@ export class FileUpload extends PureComponent<Props, State> {
                 rootId: rootId || '',
                 channelId,
                 clientId,
-                onProgress: this.props.onUploadProgress,
+                onProgress: (info) => {
+                    setUploadPercent(clientId, info.percent ?? 0);
+                    this.props.onUploadProgress(info);
+                },
                 onSuccess: this.fileUploadSuccess,
                 onError: this.fileUploadFail,
             });
 
-            this.setState({requests: {...this.state.requests, [clientId]: request}});
+            // Kept outside this component so the upload keeps going, and stays visible, after the user leaves the channel
+            addUpload({
+                clientId,
+                channelId,
+                rootId: rootId || '',
+                name: sortedFiles[i].name,
+                percent: 0,
+                xhr: request,
+                onCancel: () => this.props.onUploadError(null, clientId, channelId, rootId || ''),
+            });
             clientIds.push(clientId);
 
             numUploads += 1;
@@ -583,15 +590,7 @@ export class FileUpload extends PureComponent<Props, State> {
     };
 
     cancelUpload = (clientId: string) => {
-        const requests = Object.assign({}, this.state.requests);
-        const request = requests[clientId];
-
-        if (request) {
-            request.abort();
-
-            Reflect.deleteProperty(requests, clientId);
-            this.setState({requests});
-        }
+        abortUpload(clientId);
     };
 
     handleMaxUploadReached = (e: MouseEvent<HTMLInputElement>) => {

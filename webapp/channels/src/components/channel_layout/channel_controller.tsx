@@ -15,6 +15,7 @@ import {getIsMobileView} from 'selectors/views/browser';
 
 import {makeAsyncComponent} from 'components/async_load';
 import CenterChannel from 'components/channel_layout/center_channel';
+import ChatUploadPanel from 'components/chat_upload_panel';
 import useGetFeatureFlagValue from 'components/common/hooks/useGetFeatureFlagValue';
 import DmPanel from 'components/dm_panel';
 import LoadingScreen from 'components/loading_screen';
@@ -103,6 +104,7 @@ export default function ChannelController(props: Props) {
                 </div>
                 {!isMobileView && <DmPanel/>}
             </div>
+            <ChatUploadPanel/>
             {isMobileView && <MobileSidebarRight/>}
         </>
     );
