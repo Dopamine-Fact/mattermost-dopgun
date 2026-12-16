@@ -1,29 +1,23 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {useCallback, useRef, useState} from 'react';
+import React, {useState} from 'react';
 import {Tab, Tabs} from 'react-bootstrap';
 import {FormattedMessage, useIntl} from 'react-intl';
 
 import {EmoticonCustomOutlineIcon} from '@mattermost/compass-icons/components';
 import type {CustomEmoji, Emoji} from '@mattermost/types/emojis';
 
-import {makeAsyncComponent} from 'components/async_load';
 import EmojiPicker from 'components/emoji_picker';
 import EmojiPickerHeader from 'components/emoji_picker/components/emoji_picker_header';
 import StickerPicker from 'components/emoji_picker/components/sticker_picker';
 import EmojiIcon from 'components/widgets/icons/emoji_icon';
-import GifIcon from 'components/widgets/icons/giphy_icon';
-
-const GifPicker = makeAsyncComponent('GifPicker', React.lazy(() => import('components/gif_picker/gif_picker')));
 
 export interface Props {
     onEmojiClose: () => void;
     onEmojiClick: (emoji: Emoji) => void;
-    onGifClick?: (gif: string) => void;
     onStickerClick?: (emoji: CustomEmoji) => void;
     onAddCustomEmojiClick?: () => void;
-    enableGifPicker?: boolean;
 }
 
 export default function EmojiPickerTabs(props: Props) {
@@ -32,24 +26,17 @@ export default function EmojiPickerTabs(props: Props) {
     const [activeKey, setActiveKey] = useState(1);
     const [filter, setFilter] = useState('');
 
-    const rootPickerNodeRef = useRef<HTMLDivElement>(null);
-    const getRootPickerNode = useCallback(() => rootPickerNodeRef.current, []);
-
-    const showGifs = Boolean(props.enableGifPicker && props.onGifClick);
     const onStickerClick = props.onStickerClick;
 
-    if (showGifs || onStickerClick) {
+    if (onStickerClick) {
         let dialogLabel = intl.formatMessage({id: 'emoji_gif_picker.dialog.emojis', defaultMessage: 'Emoji Picker'});
         if (activeKey === 2) {
-            dialogLabel = intl.formatMessage({id: 'emoji_gif_picker.dialog.gifs', defaultMessage: 'GIF Picker'});
-        } else if (activeKey === 3) {
             dialogLabel = intl.formatMessage({id: 'emoji_gif_picker.dialog.stickers', defaultMessage: 'Sticker Picker'});
         }
 
         return (
             <div
                 id='emojiGifPicker'
-                ref={rootPickerNodeRef}
                 className='a11y__popup emoji-picker'
                 role='dialog'
                 aria-label={dialogLabel}
@@ -89,35 +76,9 @@ export default function EmojiPickerTabs(props: Props) {
                             handleEmojiPickerClose={props.onEmojiClose}
                         />
                     </Tab>
-                    {showGifs && (
-                        <Tab
-                            eventKey={2}
-                            title={
-                                <div className={'custom-emoji-tab__icon__text'}>
-                                    <GifIcon
-                                        className='custom-emoji-tab__icon'
-                                        aria-hidden={true}
-                                    />
-                                    <FormattedMessage
-                                        id='emoji_gif_picker.tabs.gifs'
-                                        defaultMessage='GIFs'
-                                    />
-                                </div>
-                            }
-                            unmountOnExit={true}
-                            tabClassName={'custom-emoji-tab'}
-                        >
-                            <GifPicker
-                                filter={filter}
-                                getRootPickerNode={getRootPickerNode}
-                                onGifClick={props.onGifClick}
-                                handleFilterChange={setFilter}
-                            />
-                        </Tab>
-                    )}
                     {onStickerClick && (
                         <Tab
-                            eventKey={3}
+                            eventKey={2}
                             title={
                                 <div className={'custom-emoji-tab__icon__text'}>
                                     <EmoticonCustomOutlineIcon

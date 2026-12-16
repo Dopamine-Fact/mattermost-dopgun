@@ -294,12 +294,6 @@ export const adminConsoleNavigation = [
         url: 'admin_console/integrations/bot_accounts',
     },
     {
-        type: ['team', 'e20', 'cloud_enterprise'],
-        header: 'GIF',
-        sidebar: 'GIF',
-        url: 'admin_console/integrations/gif',
-    },
-    {
         type: ['team', 'e20'],
         header: 'CORS',
         sidebar: 'CORS',

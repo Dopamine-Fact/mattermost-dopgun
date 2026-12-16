@@ -32,10 +32,8 @@ type UseEmojiPickerOptions = {
     showEmojiPicker: boolean;
     setShowEmojiPicker: (showEmojiPicker: boolean) => void;
 
-    enableGifPicker?: boolean;
     onAddCustomEmojiClick?: () => void;
     onEmojiClick: (emoji: Emoji) => void;
-    onGifClick?: (gif: string) => void;
     onStickerClick?: (emoji: CustomEmoji) => void;
 
     /**
@@ -54,10 +52,8 @@ export default function useEmojiPicker({
     showEmojiPicker,
     setShowEmojiPicker,
 
-    enableGifPicker,
     onAddCustomEmojiClick,
     onEmojiClick,
-    onGifClick,
     onStickerClick,
 
     overrideMiddleware,
@@ -103,11 +99,9 @@ export default function useEmojiPicker({
 
     let emojiPicker = (
         <EmojiPickerTabs
-            enableGifPicker={enableGifPicker}
             onAddCustomEmojiClick={onAddCustomEmojiClick}
             onEmojiClose={hideEmojiPicker}
             onEmojiClick={onEmojiClick}
-            onGifClick={onGifClick}
             onStickerClick={onStickerClick}
         />
     );

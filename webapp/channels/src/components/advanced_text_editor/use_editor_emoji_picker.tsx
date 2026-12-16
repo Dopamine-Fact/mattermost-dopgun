@@ -39,7 +39,6 @@ const useEditorEmojiPicker = (
     const intl = useIntl();
 
     const enableEmojiPicker = useSelector((state: GlobalState) => getConfig(state).EnableEmojiPicker === 'true');
-    const enableGifPicker = useSelector((state: GlobalState) => getConfig(state).EnableGifPicker === 'true');
     const enableStickers = useSelector(getCustomEmojisEnabled) && Boolean(stickerTarget);
     const dispatch = useDispatch();
 
@@ -81,12 +80,6 @@ const useEditorEmojiPicker = (
         setShowEmojiPicker(false);
     }, [insertTextAtCaret, textboxId]);
 
-    const handleGifClick = useCallback((gif: string) => {
-        insertTextAtCaret(gif);
-
-        setShowEmojiPicker(false);
-    }, [insertTextAtCaret]);
-
     const stickerChannelId = stickerTarget?.channelId;
     const stickerRootId = stickerTarget?.rootId;
     const handleStickerClick = useCallback((emoji: CustomEmoji) => {
@@ -116,8 +109,6 @@ const useEditorEmojiPicker = (
         showEmojiPicker,
         setShowEmojiPicker,
 
-        enableGifPicker,
-        onGifClick: handleGifClick,
         onEmojiClick: handleEmojiClick,
         onStickerClick: enableStickers ? handleStickerClick : undefined,
 

@@ -4347,14 +4347,6 @@
     "defaultMessage": "Enable Emoji Picker:",
     "description": "Admin console setting label (toggle) on the Emoji page enabling the emoji picker."
   },
-  "admin.customization.enableGifPickerDesc": {
-    "defaultMessage": "Allows users to select GIFs from the emoji picker.",
-    "description": "Admin console help text for the GIF picker toggle on the Integrations > GIF page."
-  },
-  "admin.customization.enableGifPickerTitle": {
-    "defaultMessage": "Enable GIF Picker:",
-    "description": "Admin console setting label (toggle) on the Integrations > GIF page enabling GIF selection from the emoji picker."
-  },
   "admin.customization.enableInlineLatexDesc": {
     "defaultMessage": "Enable rendering of inline LaTeX code. If false, LaTeX can only be rendered in a code block using syntax highlighting. Please review our <link>documentation</link> for details about text formatting.",
     "description": "Admin console help text for the inline LaTeX toggle on the Site Configuration > Posts page; <link> wraps the word linking to documentation; 'Latex' is the typesetting language name."
@@ -8290,10 +8282,6 @@
   "admin.integrations.embedding": {
     "defaultMessage": "Embedding",
     "description": "Page title of the System Console > Integrations > Embedding page; refers to embedding Mattermost in other sites via iframes."
-  },
-  "admin.integrations.gif": {
-    "defaultMessage": "GIF",
-    "description": "Page title of the System Console > Integrations > GIF page with settings for the GIF picker."
   },
   "admin.integrations.integrationManagement": {
     "defaultMessage": "Integration Management",
@@ -15534,10 +15522,6 @@
   "admin.sidebar.filter": {
     "defaultMessage": "Find settings",
     "description": "Placeholder of the search box at the top of the System Console left sidebar; filters the settings navigation."
-  },
-  "admin.sidebar.gif": {
-    "defaultMessage": "GIF",
-    "description": "Navigation item in the System Console sidebar; opens the GIF integration (Giphy) settings page; 'GIF' is an image format acronym; compact space."
   },
   "admin.sidebar.gitlab": {
     "defaultMessage": "GitLab",
@@ -24559,10 +24543,6 @@
     "defaultMessage": "Emoji Picker",
     "description": "Accessibility label (aria-label) for the emoji picker popup dialog; not visible on screen."
   },
-  "emoji_gif_picker.dialog.gifs": {
-    "defaultMessage": "GIF Picker",
-    "description": "Accessibility label (aria-label) for the GIF picker popup dialog; not visible on screen."
-  },
   "emoji_gif_picker.dialog.stickers": {
     "defaultMessage": "Sticker Picker",
     "description": ""
@@ -24570,10 +24550,6 @@
   "emoji_gif_picker.tabs.emojis": {
     "defaultMessage": "Emojis",
     "description": "Tab label in the combined emoji/GIF picker for the emoji tab; compact space."
-  },
-  "emoji_gif_picker.tabs.gifs": {
-    "defaultMessage": "GIFs",
-    "description": "Tab label in the combined emoji/GIF picker for the GIF tab; compact space."
   },
   "emoji_gif_picker.tabs.stickers": {
     "defaultMessage": "Stickers",
@@ -26262,18 +26238,6 @@
   "getApp.downloadLinkInBrowser": {
     "defaultMessage": "Or, <a>open this link in your browser</a>.",
     "description": "Fallback sentence on the desktop-app landing page shown while redirecting; the <a> tags wrap the clickable link that opens the destination in the browser."
-  },
-  "gif_picker.attribution.alt": {
-    "defaultMessage": "Powered by GIPHY",
-    "description": "Alt text of the GIPHY attribution logo image in the GIF picker; 'GIPHY' is a brand name."
-  },
-  "gif_picker.input.label": {
-    "defaultMessage": "Search for GIFs",
-    "description": "Accessibility label for the search input in the GIF picker."
-  },
-  "gif_picker.input.placeholder": {
-    "defaultMessage": "Search GIPHY",
-    "description": "Placeholder of the search input in the GIF picker; 'GIPHY' is a brand name."
   },
   "global_header.productSettings": {
     "defaultMessage": "Settings",
