@@ -19,6 +19,7 @@ import {getFileMiniPreviewUrl} from 'mattermost-redux/utils/file_utils';
 
 import LoadingImagePreview from 'components/loading_image_preview';
 
+import {trackDownloadClick} from 'utils/background_uploads';
 import {FileTypes} from 'utils/constants';
 import {copyToClipboard, getFileType} from 'utils/utils';
 
@@ -335,6 +336,7 @@ export class SizeAwareImage extends React.PureComponent<Props, State> {
                     href={this.isInternalImage ? fileURL : src}
                     className='style--none size-aware-image__download'
                     download={true}
+                    onClick={this.isInternalImage ? (e) => trackDownloadClick(e, this.props.fileInfo?.name ?? '') : undefined}
                     role={this.isInternalImage ? 'button' : undefined}
                     aria-label={intl.formatMessage({id: 'single_image_view.download_tooltip', defaultMessage: 'Download'})}
                 >

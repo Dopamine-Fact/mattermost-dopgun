@@ -22395,6 +22395,18 @@
     "defaultMessage": "Cancel upload of {name}",
     "description": "Accessible label of the button that cancels one file upload in the chat uploads panel. {name} is the file name."
   },
+  "chat_upload_panel.cancel_download": {
+    "defaultMessage": "Cancel download of {name}",
+    "description": "Accessible label of the button that cancels one file download in the chat transfers panel. {name} is the file name."
+  },
+  "chat_upload_panel.download_title": {
+    "defaultMessage": "Downloading {count, plural, one {# file} other {# files}}",
+    "description": "Part of the header of the collapsible chat transfers panel, counting chat files still downloading. When uploads are running too, it follows the upload count after a middle dot."
+  },
+  "chat_upload_panel.downloads": {
+    "defaultMessage": "Downloads",
+    "description": "Group heading in the chat transfers panel above the list of chat files currently downloading."
+  },
   "chat_upload_panel.thread": {
     "defaultMessage": "Reply in {channel}",
     "description": "Group heading in the chat uploads panel for files being attached to a thread reply. {channel} is the channel name."

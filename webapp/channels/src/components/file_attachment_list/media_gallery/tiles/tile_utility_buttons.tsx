@@ -17,6 +17,7 @@ import type {FileInfo} from '@mattermost/types/files';
 import {getFilePublicLink} from 'mattermost-redux/actions/files';
 import {getFileDownloadUrl} from 'mattermost-redux/utils/file_utils';
 
+import {trackDownloadClick} from 'utils/background_uploads';
 import {copyToClipboard} from 'utils/utils';
 
 import type {GlobalState} from 'types/store';
@@ -110,6 +111,7 @@ const TileUtilityButtons = ({fileInfo, enablePublicLink}: Props) => {
                     href={getFileDownloadUrl(fileInfo.id)}
                     className='style--none size-aware-image__download'
                     download={true}
+                    onClick={(e) => trackDownloadClick(e, fileInfo.name)}
                     role='button'
                     aria-label={intl.formatMessage({id: 'single_image_view.download_tooltip', defaultMessage: 'Download'})}
                 >
