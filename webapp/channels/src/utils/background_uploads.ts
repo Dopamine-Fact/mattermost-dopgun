@@ -1,7 +1,10 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
+import type React from 'react';
 import {useSyncExternalStore} from 'react';
+
+import {Client4} from 'mattermost-redux/client';
 
 // Uploads outlive the composer that started them, so they are tracked here instead of in component state.
 // The XHR is not serializable, which is why this lives outside Redux.
@@ -17,14 +20,23 @@ export type BackgroundUpload = {
     onCancel: () => void;
 };
 
+// Chat file downloads, shown in the same panel so they too survive channel switches
+export type BackgroundDownload = {
+    id: string;
+    name: string;
+    percent: number;
+    xhr: XMLHttpRequest;
+};
+
 type State = {
     uploads: Record<string, BackgroundUpload>;
+    downloads: Record<string, BackgroundDownload>;
 
     // Draft keys (rootId || channelId) whose message is sent once their last upload finishes
     autoSend: Record<string, boolean>;
 };
 
-let state: State = {uploads: {}, autoSend: {}};
+let state: State = {uploads: {}, downloads: {}, autoSend: {}};
 const listeners = new Set<() => void>();
 
 const setState = (next: State) => {
@@ -86,6 +98,87 @@ export function setAutoSend(draftKey: string, value: boolean) {
 
 export function isAutoSend(draftKey: string) {
     return Boolean(state.autoSend[draftKey]);
+}
+
+let nextDownloadId = 0;
+
+function saveLink(href: string, name: string) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = name;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+
+function setDownloadPercent(id: string, percent: number) {
+    const download = state.downloads[id];
+    if (download && download.percent !== percent) {
+        setState({...state, downloads: {...state.downloads, [id]: {...download, percent}}});
+    }
+}
+
+function removeDownload(id: string) {
+    if (!state.downloads[id]) {
+        return;
+    }
+    const downloads = {...state.downloads};
+    Reflect.deleteProperty(downloads, id);
+    setState({...state, downloads});
+}
+
+// shortcut: the whole file is held in memory as a blob before it is saved; stream to disk if very large files become common.
+export function startDownload(url: string, name: string) {
+    const id = `download-${nextDownloadId++}`;
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.responseType = 'blob';
+    const headers = Client4.getOptions({method: 'GET'}).headers;
+    Object.keys(headers).forEach((header) => {
+        if (headers[header]) {
+            xhr.setRequestHeader(header, headers[header]);
+        }
+    });
+
+    xhr.onprogress = (e) => {
+        if (e.lengthComputable) {
+            setDownloadPercent(id, Math.round((e.loaded / e.total) * 100));
+        }
+    };
+    xhr.onload = () => {
+        removeDownload(id);
+        if (xhr.status < 200 || xhr.status >= 300) {
+            saveLink(url, name);
+            return;
+        }
+        const href = URL.createObjectURL(xhr.response);
+        saveLink(href, name);
+        setTimeout(() => URL.revokeObjectURL(href), 1000);
+    };
+
+    // A blocked request (a CORS-refused redirect to S3, for example) falls back to the browser's own download
+    xhr.onerror = () => {
+        removeDownload(id);
+        saveLink(url, name);
+    };
+
+    setState({...state, downloads: {...state.downloads, [id]: {id, name, percent: 0, xhr}}});
+    xhr.send();
+}
+
+export function cancelDownload(id: string) {
+    state.downloads[id]?.xhr.abort();
+    removeDownload(id);
+}
+
+// A plain click on a download link goes through the panel; modified clicks (new tab, save as) stay with the browser
+export function trackDownloadClick(e: React.MouseEvent<HTMLElement>, name: string) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return;
+    }
+    e.preventDefault();
+    startDownload((e.currentTarget as HTMLAnchorElement).href, name);
 }
 
 export function useBackgroundUploads() {

@@ -3,8 +3,8 @@
 
 import React from 'react';
 
-import {act, renderWithContext, screen, userEvent} from 'tests/react_testing_utils';
-import {addUpload, cancelUpload, isAutoSend, removeUpload, setAutoSend, setUploadPercent} from 'utils/background_uploads';
+import {act, fireEvent, renderWithContext, screen, userEvent} from 'tests/react_testing_utils';
+import {addUpload, cancelDownload, cancelUpload, isAutoSend, removeUpload, setAutoSend, setUploadPercent, startDownload} from 'utils/background_uploads';
 import {TestHelper} from 'utils/test_helper';
 
 import ChatUploadPanel from './chat_upload_panel';
@@ -30,11 +30,25 @@ const state = {
 };
 
 describe('ChatUploadPanel', () => {
+    const realXhr = global.XMLHttpRequest;
+    const xhrs: Array<{abort: jest.Mock}> = [];
+
+    beforeEach(() => {
+        global.XMLHttpRequest = jest.fn(() => {
+            const xhr = {open: jest.fn(), setRequestHeader: jest.fn(), send: jest.fn(), abort: jest.fn()};
+            xhrs.push(xhr);
+            return xhr;
+        }) as unknown as typeof XMLHttpRequest;
+    });
+
     afterEach(() => {
         act(() => {
             ['a', 'b', 'c'].forEach(removeUpload);
+            ['download-0', 'download-1', 'download-2'].forEach(cancelDownload);
             setAutoSend('ch1', false);
         });
+        global.XMLHttpRequest = realXhr;
+        localStorage.clear();
     });
 
     test('shows nothing without uploads', () => {
@@ -81,6 +95,67 @@ describe('ChatUploadPanel', () => {
 
         await userEvent.click(screen.getByRole('checkbox', {name: 'Send when done'}));
         expect(isAutoSend('ch1')).toBe(true);
+    });
+
+    test('lists downloads next to uploads, and cancels them', async () => {
+        act(() => {
+            addUpload(makeUpload('a', 'ch1'));
+            addUpload(makeUpload('b', 'ch1'));
+            startDownload('http://localhost/api/v4/files/f1?download=1', 'report.pdf');
+        });
+        renderWithContext(<ChatUploadPanel/>, state);
+
+        expect(screen.getByRole('status')).toHaveTextContent('Uploading 2 files · Downloading 1 file');
+        expect(screen.getByText('Downloads')).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('button', {name: 'Cancel download of report.pdf'}));
+
+        expect(xhrs[xhrs.length - 1].abort).toHaveBeenCalled();
+        expect(screen.queryByText('report.pdf')).not.toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent(/^Uploading 2 files$/);
+    });
+
+    test('shows the panel for downloads alone', () => {
+        act(() => startDownload('http://localhost/api/v4/files/f2?download=1', 'x.zip'));
+        renderWithContext(<ChatUploadPanel/>, state);
+
+        expect(screen.getByRole('status')).toHaveTextContent(/^Downloading 1 file$/);
+    });
+
+    // jsdom has no PointerEvent, so pointer events are sent as mouse events that carry coordinates
+    const pointer = (target: Element | Window, type: string, clientX = 0, clientY = 0) => fireEvent(target, new MouseEvent(type, {bubbles: true, button: 0, clientX, clientY}));
+
+    test('dragging the header moves the panel and remembers where, without collapsing it', () => {
+        act(() => addUpload(makeUpload('a', 'ch1')));
+        const {unmount} = renderWithContext(<ChatUploadPanel/>, state);
+        const header = screen.getByRole('button', {name: /Uploading 1 file/});
+
+        pointer(header, 'pointerdown', 10, 10);
+        pointer(window, 'pointermove', 110, 60);
+        pointer(window, 'pointerup');
+        fireEvent.click(header);
+
+        expect(screen.getByRole('region')).toHaveStyle({left: '100px', top: '50px'});
+        expect(header).toHaveAttribute('aria-expanded', 'true');
+        expect(JSON.parse(localStorage.getItem('chat_upload_panel_position')!)).toEqual({left: 100, top: 50});
+
+        // A click without movement still toggles
+        pointer(header, 'pointerdown', 10, 10);
+        pointer(window, 'pointerup');
+        fireEvent.click(header);
+        expect(header).toHaveAttribute('aria-expanded', 'false');
+
+        unmount();
+        renderWithContext(<ChatUploadPanel/>, state);
+        expect(screen.getByRole('region')).toHaveStyle({left: '100px', top: '50px'});
+    });
+
+    test('keeps a stored position inside the window', () => {
+        localStorage.setItem('chat_upload_panel_position', JSON.stringify({left: 5000, top: -20}));
+        act(() => addUpload(makeUpload('a', 'ch1')));
+        renderWithContext(<ChatUploadPanel/>, state);
+
+        expect(screen.getByRole('region')).toHaveStyle({left: `${window.innerWidth}px`, top: '0px'});
     });
 
     test('cancelUpload ignores unknown uploads', () => {

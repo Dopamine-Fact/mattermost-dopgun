@@ -12,6 +12,7 @@ import {getFileDownloadUrl} from 'mattermost-redux/utils/file_utils';
 import ExternalLink from 'components/external_link';
 import AttachmentIcon from 'components/widgets/icons/attachment_icon';
 
+import {trackDownloadClick} from 'utils/background_uploads';
 import {trimFilename} from 'utils/file_utils';
 import {localizeMessage} from 'utils/utils';
 
@@ -94,6 +95,7 @@ export default class FilenameOverlay extends React.PureComponent<Props> {
                             className='btn btn-icon btn-sm'
                             download={fileName}
                             location='filename_overlay'
+                            onClick={(e) => trackDownloadClick(e, fileName)}
                         >
                             {children || trimmedFilename}
                         </ExternalLink>

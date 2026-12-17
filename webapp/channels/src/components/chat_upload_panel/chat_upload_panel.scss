@@ -20,8 +20,11 @@
         border: none;
         background: none;
         color: inherit;
+        cursor: grab;
         font-weight: 600;
         text-align: left;
+        touch-action: none; // lets touch drag the panel instead of scrolling the page
+        user-select: none;
     }
 
     ul {
@@ -49,9 +52,15 @@
 
         > span {
             overflow: hidden;
+            flex: 1;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
+    }
+
+    &__name > svg {
+        flex-shrink: 0;
+        opacity: 0.64;
     }
 
     &__channel {

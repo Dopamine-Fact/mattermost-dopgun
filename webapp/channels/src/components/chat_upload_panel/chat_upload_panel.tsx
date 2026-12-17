@@ -1,23 +1,51 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {FormattedMessage, useIntl} from 'react-intl';
 import {useSelector} from 'react-redux';
 
-import {ChevronDownIcon, ChevronUpIcon, CloseIcon} from '@mattermost/compass-icons/components';
+import {ChevronDownIcon, ChevronUpIcon, CloseIcon, DownloadOutlineIcon, UploadOutlineIcon} from '@mattermost/compass-icons/components';
 import {Icon} from '@mattermost/compass-ui/components/icon';
 import {IconButton} from '@mattermost/compass-ui/components/icon-button';
 import {ProgressBar} from '@mattermost/compass-ui/components/progress-bar';
 
 import {makeGetChannel} from 'mattermost-redux/selectors/entities/channels';
 
-import type {BackgroundUpload} from 'utils/background_uploads';
-import {cancelUpload, getDraftKey, setAutoSend, useBackgroundUploads} from 'utils/background_uploads';
+import type {BackgroundDownload, BackgroundUpload} from 'utils/background_uploads';
+import {cancelDownload, cancelUpload, getDraftKey, setAutoSend, useBackgroundUploads} from 'utils/background_uploads';
 
 import type {GlobalState} from 'types/store';
 
 import './chat_upload_panel.scss';
+
+type RowProps = {
+    name: string;
+    percent: number;
+    icon: React.ReactNode;
+    cancelLabel: string;
+    onCancel: () => void;
+};
+
+const TransferRow = ({name, percent, icon, cancelLabel, onCancel}: RowProps) => (
+    <li>
+        <div className='ChatUploadPanel__name'>
+            {icon}
+            <span title={name}>{name}</span>
+            <IconButton
+                size='x-small'
+                icon={<Icon glyph={<CloseIcon/>}/>}
+                aria-label={cancelLabel}
+                onClick={onCancel}
+            />
+        </div>
+        <ProgressBar
+            size='small'
+            value={percent}
+            aria-label={name}
+        />
+    </li>
+);
 
 type GroupProps = {
     draftKey: string;
@@ -57,33 +85,132 @@ const UploadGroup = ({draftKey, uploads, autoSend}: GroupProps) => {
             </div>
             <ul>
                 {uploads.map((u) => (
-                    <li key={u.clientId}>
-                        <div className='ChatUploadPanel__name'>
-                            <span title={u.name}>{u.name}</span>
-                            <IconButton
-                                size='x-small'
-                                icon={<Icon glyph={<CloseIcon/>}/>}
-                                aria-label={intl.formatMessage({id: 'chat_upload_panel.cancel', defaultMessage: 'Cancel upload of {name}'}, {name: u.name})}
-                                onClick={() => cancelUpload(u.clientId)}
-                            />
-                        </div>
-                        <ProgressBar
-                            size='small'
-                            value={u.percent}
-                            aria-label={u.name}
-                        />
-                    </li>
+                    <TransferRow
+                        key={u.clientId}
+                        name={u.name}
+                        percent={u.percent}
+                        icon={<UploadOutlineIcon size={16}/>}
+                        cancelLabel={intl.formatMessage({id: 'chat_upload_panel.cancel', defaultMessage: 'Cancel upload of {name}'}, {name: u.name})}
+                        onCancel={() => cancelUpload(u.clientId)}
+                    />
                 ))}
             </ul>
         </li>
     );
 };
 
-/** Uploads started from any chat composer, kept visible while the user moves between channels. */
+const DownloadGroup = ({downloads}: {downloads: BackgroundDownload[]}) => {
+    const intl = useIntl();
+
+    return (
+        <li className='ChatUploadPanel__group'>
+            <div className='ChatUploadPanel__channel'>
+                <FormattedMessage
+                    id='chat_upload_panel.downloads'
+                    defaultMessage='Downloads'
+                />
+            </div>
+            <ul>
+                {downloads.map((d) => (
+                    <TransferRow
+                        key={d.id}
+                        name={d.name}
+                        percent={d.percent}
+                        icon={<DownloadOutlineIcon size={16}/>}
+                        cancelLabel={intl.formatMessage({id: 'chat_upload_panel.cancel_download', defaultMessage: 'Cancel download of {name}'}, {name: d.name})}
+                        onCancel={() => cancelDownload(d.id)}
+                    />
+                ))}
+            </ul>
+        </li>
+    );
+};
+
+const POSITION_KEY = 'chat_upload_panel_position';
+const DRAG_THRESHOLD = 4;
+
+type Position = {left: number; top: number};
+
+function readPosition(): Position | undefined {
+    try {
+        const pos = JSON.parse(localStorage.getItem(POSITION_KEY) || 'null');
+        return typeof pos?.left === 'number' && typeof pos?.top === 'number' ? pos : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+const clampToViewport = (pos: Position, el: HTMLElement): Position => ({
+    left: Math.min(Math.max(pos.left, 0), Math.max(window.innerWidth - el.offsetWidth, 0)),
+    top: Math.min(Math.max(pos.top, 0), Math.max(window.innerHeight - el.offsetHeight, 0)),
+});
+
+/** Uploads and downloads started from any chat, kept visible while the user moves between channels. */
 const ChatUploadPanel = () => {
     const intl = useIntl();
-    const {uploads, autoSend} = useBackgroundUploads();
+    const {uploads, downloads, autoSend} = useBackgroundUploads();
     const [expanded, setExpanded] = useState(true);
+    const panelRef = useRef<HTMLElement>(null);
+    const [position, setPosition] = useState(readPosition);
+    const wasDragged = useRef(false);
+
+    const keepInView = useCallback(() => setPosition((pos) => {
+        if (!pos || !panelRef.current) {
+            return pos;
+        }
+        const next = clampToViewport(pos, panelRef.current);
+        return next.left === pos.left && next.top === pos.top ? pos : next;
+    }), []);
+
+    // The panel can grow (more files, expanded) or the window shrink; either may push it off screen
+    useLayoutEffect(keepInView);
+    useEffect(() => {
+        window.addEventListener('resize', keepInView);
+        return () => window.removeEventListener('resize', keepInView);
+    }, [keepInView]);
+
+    const startDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+        const panel = panelRef.current;
+        if (e.button !== 0 || !panel) {
+            return;
+        }
+        wasDragged.current = false;
+        const rect = panel.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        let latest: Position | undefined;
+
+        const onMove = (ev: PointerEvent) => {
+            const dx = ev.clientX - startX;
+            const dy = ev.clientY - startY;
+            if (!latest && Math.hypot(dx, dy) < DRAG_THRESHOLD) {
+                return;
+            }
+            latest = clampToViewport({left: rect.left + dx, top: rect.top + dy}, panel);
+            setPosition(latest);
+        };
+        const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            if (latest) {
+                wasDragged.current = true;
+                localStorage.setItem(POSITION_KEY, JSON.stringify(latest));
+            }
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+    };
+
+    const toggle = () => {
+        // The click that ends a drag must not also collapse the panel
+        if (wasDragged.current) {
+            wasDragged.current = false;
+            return;
+        }
+        setExpanded((prev) => !prev);
+    };
 
     const groups = useMemo(() => {
         const byDraft: Record<string, BackgroundUpload[]> = {};
@@ -94,23 +221,30 @@ const ChatUploadPanel = () => {
         return Object.entries(byDraft);
     }, [uploads]);
 
-    if (!groups.length) {
+    const downloadList = Object.values(downloads);
+    if (!groups.length && !downloadList.length) {
         return null;
     }
 
-    const count = Object.keys(uploads).length;
-    const title = intl.formatMessage({id: 'chat_upload_panel.title', defaultMessage: 'Uploading {count, plural, one {# file} other {# files}}'}, {count});
+    const uploadCount = Object.keys(uploads).length;
+    const title = [
+        uploadCount && intl.formatMessage({id: 'chat_upload_panel.title', defaultMessage: 'Uploading {count, plural, one {# file} other {# files}}'}, {count: uploadCount}),
+        downloadList.length && intl.formatMessage({id: 'chat_upload_panel.download_title', defaultMessage: 'Downloading {count, plural, one {# file} other {# files}}'}, {count: downloadList.length}),
+    ].filter(Boolean).join(' · ');
 
     return (
         <section
+            ref={panelRef}
             className='ChatUploadPanel'
             aria-label={title}
+            style={position && {...position, right: 'auto', bottom: 'auto'}}
         >
             <button
                 type='button'
                 className='ChatUploadPanel__header'
                 aria-expanded={expanded}
-                onClick={() => setExpanded((prev) => !prev)}
+                onPointerDown={startDrag}
+                onClick={toggle}
             >
                 <span role='status'>{title}</span>
                 <Icon glyph={expanded ? <ChevronDownIcon/> : <ChevronUpIcon/>}/>
@@ -125,6 +259,7 @@ const ChatUploadPanel = () => {
                             autoSend={Boolean(autoSend[key])}
                         />
                     ))}
+                    {downloadList.length > 0 && <DownloadGroup downloads={downloadList}/>}
                 </ul>
             )}
         </section>

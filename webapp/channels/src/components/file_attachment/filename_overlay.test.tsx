@@ -7,6 +7,9 @@ import FilenameOverlay from 'components/file_attachment/filename_overlay';
 import AttachmentIcon from 'components/widgets/icons/attachment_icon';
 
 import {renderWithContext, screen, userEvent} from 'tests/react_testing_utils';
+import {trackDownloadClick} from 'utils/background_uploads';
+
+jest.mock('utils/background_uploads', () => ({trackDownloadClick: jest.fn()}));
 
 describe('components/file_attachment/FilenameOverlay', () => {
     function emptyFunction() {}
@@ -54,5 +57,13 @@ describe('components/file_attachment/FilenameOverlay', () => {
             </FilenameOverlay>,
         );
         expect(screen.getByRole('img', {name: 'Attachment Icon'})).toBeInTheDocument();
+    });
+
+    test('sends the download through the transfers panel', async () => {
+        renderWithContext(<FilenameOverlay {...baseProps}/>);
+
+        await userEvent.click(screen.getByRole('link', {name: 'download'}));
+
+        expect(trackDownloadClick).toHaveBeenCalledWith(expect.anything(), 'test_filename');
     });
 });

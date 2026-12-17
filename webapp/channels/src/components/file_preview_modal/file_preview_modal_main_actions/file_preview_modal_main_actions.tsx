@@ -21,6 +21,7 @@ import ExternalLink from 'components/external_link';
 import MarkdownViewToggle from 'components/markdown_view_toggle/markdown_view_toggle';
 import {useMarkdownView} from 'components/markdown_view_toggle/use_markdown_view';
 
+import {trackDownloadClick} from 'utils/background_uploads';
 import {FileTypes} from 'utils/constants';
 import {copyToClipboard, getFileType} from 'utils/utils';
 
@@ -155,6 +156,7 @@ const FilePreviewModalMainActions: React.FC<Props> = ({
                     href={fileURL}
                     location='file_preview_modal_main_actions'
                     download={filename}
+                    onClick={isFileInfo(fileInfo) ? (e) => trackDownloadClick(e, filename) : undefined}
                 />
             </IconButton>
         </WithTooltip>
