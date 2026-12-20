@@ -34,6 +34,7 @@ describe('background downloads', () => {
     let getState: () => ReturnType<typeof useBackgroundUploads>;
 
     beforeEach(() => {
+        jest.useFakeTimers({doNotFake: []});
         global.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest;
         URL.createObjectURL = jest.fn(() => 'blob:file');
         URL.revokeObjectURL = jest.fn();
@@ -47,6 +48,7 @@ describe('background downloads', () => {
 
     afterEach(() => {
         act(() => Object.keys(getState().downloads).forEach(cancelDownload));
+        jest.useRealTimers();
         global.XMLHttpRequest = realXhr;
         jest.restoreAllMocks();
     });
@@ -67,6 +69,10 @@ describe('background downloads', () => {
         act(() => xhr.onload!());
         expect(getState().downloads).toEqual({});
         expect(clicked).toEqual([{href: 'blob:file', download: 'report.pdf'}]);
+
+        act(() => jest.advanceTimersByTime(1000));
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file');
+        expect(jest.getTimerCount()).toBe(0);
     });
 
     test('uses the uncompressed size for gzip responses without a computable length', () => {
@@ -78,6 +84,36 @@ describe('background downloads', () => {
         const [download] = Object.values(getState().downloads);
         expect(xhr.getResponseHeader).toHaveBeenCalledWith('X-Uncompressed-Content-Length');
         expect(download.percent).toBe(25);
+    });
+
+    test('measures each download independently, including unknown totals, stalls and resumes', () => {
+        act(() => startDownload('/files/f1', 'first.zip', 1000000));
+        const first = FakeXhr.last;
+        act(() => startDownload('/files/f2', 'second.zip'));
+        const second = FakeXhr.last;
+        const [firstId, secondId] = Object.keys(getState().downloads);
+
+        act(() => {
+            first.onprogress!({loaded: 5000});
+            second.onprogress!({loaded: 1024});
+            jest.advanceTimersByTime(500);
+        });
+        expect(getState().downloads[firstId]).toMatchObject({percent: 0, bytesPerSecond: 10000});
+        expect(getState().downloads[secondId].bytesPerSecond).toBe(2048);
+        expect(getState().downloads[secondId].percent).toBeUndefined();
+
+        act(() => {
+            first.onprogress!({loaded: 6000});
+            jest.advanceTimersByTime(500);
+        });
+        expect(getState().downloads[firstId]).toMatchObject({percent: 0, bytesPerSecond: 2000});
+        expect(getState().downloads[secondId].bytesPerSecond).toBe(0);
+
+        act(() => {
+            second.onprogress!({loaded: 1536});
+            jest.advanceTimersByTime(500);
+        });
+        expect(getState().downloads[secondId].bytesPerSecond).toBe(1024);
     });
 
     test('uses the attachment size for an invalid size header, then prefers the measured total', () => {
@@ -98,6 +134,7 @@ describe('background downloads', () => {
 
         expect(getState().downloads).toEqual({});
         expect(clicked).toEqual([{href: 'http://localhost/api/v4/files/f2?download=1', download: 'a.zip'}]);
+        expect(jest.getTimerCount()).toBe(0);
     });
 
     test('falls back to the browser download on an error status', () => {
@@ -118,6 +155,7 @@ describe('background downloads', () => {
         expect(xhr.abort).toHaveBeenCalled();
         expect(getState().downloads).toEqual({});
         expect(clicked).toEqual([]);
+        expect(jest.getTimerCount()).toBe(0);
     });
 
     test('a plain click is tracked, a modified click is left to the browser', () => {

@@ -63,6 +63,27 @@
         opacity: 0.64;
     }
 
+    &__progress {
+        display: flex;
+        align-items: center;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        gap: 8px;
+        text-align: end;
+        white-space: nowrap;
+    }
+
+    &__percent {
+        min-width: 3em;
+        font-weight: 600;
+    }
+
+    &__speed {
+        min-width: 7em;
+        min-height: 1lh;
+        color: rgba(var(--center-channel-color-rgb), 0.72);
+    }
+
     &__channel {
         font-size: 12px;
         font-weight: 600;

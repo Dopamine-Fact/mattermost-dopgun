@@ -48,6 +48,7 @@ describe('ChatUploadPanel', () => {
             setAutoSend('ch1', false);
         });
         global.XMLHttpRequest = realXhr;
+        jest.useRealTimers();
         localStorage.clear();
     });
 
@@ -115,7 +116,8 @@ describe('ChatUploadPanel', () => {
         expect(screen.getByRole('status')).toHaveTextContent(/^Uploading 2 files$/);
     });
 
-    test('shows indeterminate progress until a download has a usable total', () => {
+    test('shows download speed even before the percentage is known', () => {
+        jest.useFakeTimers({doNotFake: []});
         act(() => startDownload('http://localhost/api/v4/files/f2?download=1', 'x.zip'));
         renderWithContext(<ChatUploadPanel/>, state);
 
@@ -124,11 +126,21 @@ describe('ChatUploadPanel', () => {
         expect(bar).not.toHaveAttribute('aria-valuenow');
 
         const xhr = xhrs[xhrs.length - 1];
-        act(() => xhr.onprogress!(new ProgressEvent('progress', {loaded: 10, lengthComputable: true, total: 0})));
+        act(() => {
+            xhr.onprogress!(new ProgressEvent('progress', {loaded: 1024, lengthComputable: true, total: 0}));
+            jest.advanceTimersByTime(500);
+        });
         expect(bar).not.toHaveAttribute('aria-valuenow');
+        expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+        expect(screen.getByText('2 kB/s')).toBeVisible();
 
-        act(() => xhr.onprogress!(new ProgressEvent('progress', {loaded: 40, lengthComputable: true, total: 100})));
+        act(() => {
+            xhr.onprogress!(new ProgressEvent('progress', {loaded: 1024 ** 2, lengthComputable: true, total: 2.5 * (1024 ** 2)}));
+            jest.advanceTimersByTime(500);
+        });
         expect(bar).toHaveAttribute('aria-valuenow', '40');
+        expect(screen.getByText('40%')).toBeVisible();
+        expect(screen.getByText('2 MB/s')).toBeVisible();
     });
 
     // jsdom has no PointerEvent, so pointer events are sent as mouse events that carry coordinates

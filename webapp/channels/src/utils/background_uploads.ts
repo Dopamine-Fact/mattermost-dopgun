@@ -25,6 +25,8 @@ export type BackgroundDownload = {
     id: string;
     name: string;
     percent?: number;
+    bytesPerSecond?: number;
+    speedTimer: number;
     xhr: XMLHttpRequest;
 };
 
@@ -112,10 +114,10 @@ function saveLink(href: string, name: string) {
     a.remove();
 }
 
-function setDownloadPercent(id: string, percent: number) {
+function updateDownload(id: string, field: 'percent' | 'bytesPerSecond', value: number) {
     const download = state.downloads[id];
-    if (download && download.percent !== percent) {
-        setState({...state, downloads: {...state.downloads, [id]: {...download, percent}}});
+    if (download && download[field] !== value) {
+        setState({...state, downloads: {...state.downloads, [id]: {...download, [field]: value}}});
     }
 }
 
@@ -123,6 +125,7 @@ function removeDownload(id: string) {
     if (!state.downloads[id]) {
         return;
     }
+    window.clearInterval(state.downloads[id].speedTimer);
     const downloads = {...state.downloads};
     Reflect.deleteProperty(downloads, id);
     setState({...state, downloads});
@@ -141,8 +144,23 @@ export function startDownload(url: string, name: string, fileSize = 0) {
         }
     });
 
+    // Sample independently of progress events so a stalled download drops to zero.
+    let loaded = 0;
+    let lastLoaded = 0;
+    let lastTime = performance.now();
+    const speedTimer = window.setInterval(() => {
+        const now = performance.now();
+        const elapsed = now - lastTime;
+        if (elapsed > 0) {
+            updateDownload(id, 'bytesPerSecond', Math.round(((loaded - lastLoaded) * 1000) / elapsed));
+            lastLoaded = loaded;
+            lastTime = now;
+        }
+    }, 500);
+
     let total: number | undefined;
     xhr.onprogress = (e) => {
+        loaded = e.loaded;
         if (e.lengthComputable && e.total > 0) {
             total = e.total;
         } else if (total === undefined) {
@@ -151,7 +169,7 @@ export function startDownload(url: string, name: string, fileSize = 0) {
             total = Number.isFinite(uncompressed) && uncompressed > 0 ? uncompressed : fileSize;
         }
         if (total > 0 && Number.isFinite(total)) {
-            setDownloadPercent(id, Math.min(100, Math.floor((e.loaded * 100) / total)));
+            updateDownload(id, 'percent', Math.min(100, Math.floor((loaded * 100) / total)));
         }
     };
     xhr.onload = () => {
@@ -171,7 +189,7 @@ export function startDownload(url: string, name: string, fileSize = 0) {
         saveLink(url, name);
     };
 
-    setState({...state, downloads: {...state.downloads, [id]: {id, name, xhr}}});
+    setState({...state, downloads: {...state.downloads, [id]: {id, name, xhr, speedTimer}}});
     xhr.send();
 }
 

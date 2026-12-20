@@ -25,9 +25,10 @@ type RowProps = {
     icon: React.ReactNode;
     cancelLabel: string;
     onCancel: () => void;
+    children?: React.ReactNode;
 };
 
-const TransferRow = ({name, percent, icon, cancelLabel, onCancel}: RowProps) => (
+const TransferRow = ({name, percent, icon, cancelLabel, onCancel, children}: RowProps) => (
     <li>
         <div className='ChatUploadPanel__name'>
             {icon}
@@ -39,12 +40,15 @@ const TransferRow = ({name, percent, icon, cancelLabel, onCancel}: RowProps) => 
                 onClick={onCancel}
             />
         </div>
-        <ProgressBar
-            size='small'
-            value={percent}
-            indeterminate={percent === undefined}
-            aria-label={name}
-        />
+        <div className='ChatUploadPanel__progress'>
+            <ProgressBar
+                size='small'
+                value={percent}
+                indeterminate={percent === undefined}
+                aria-label={name}
+            />
+            {children}
+        </div>
     </li>
 );
 
@@ -100,6 +104,20 @@ const UploadGroup = ({draftKey, uploads, autoSend}: GroupProps) => {
     );
 };
 
+const speedUnits = ['byte-per-second', 'kilobyte-per-second', 'megabyte-per-second', 'gigabyte-per-second'];
+
+const DownloadSpeed = ({bytesPerSecond}: {bytesPerSecond: number}) => {
+    const intl = useIntl();
+    let value = bytesPerSecond;
+    let unit = 0;
+    while (value >= 1024 && unit < speedUnits.length - 1) {
+        value /= 1024;
+        unit++;
+    }
+
+    return intl.formatNumber(value, {style: 'unit', unit: speedUnits[unit], maximumFractionDigits: 1});
+};
+
 const DownloadGroup = ({downloads}: {downloads: BackgroundDownload[]}) => {
     const intl = useIntl();
 
@@ -120,7 +138,19 @@ const DownloadGroup = ({downloads}: {downloads: BackgroundDownload[]}) => {
                         icon={<DownloadOutlineIcon size={16}/>}
                         cancelLabel={intl.formatMessage({id: 'chat_upload_panel.cancel_download', defaultMessage: 'Cancel download of {name}'}, {name: d.name})}
                         onCancel={() => cancelDownload(d.id)}
-                    />
+                    >
+                        {d.percent !== undefined && (
+                            <span
+                                className='ChatUploadPanel__percent'
+                                aria-hidden='true'
+                            >
+                                {intl.formatNumber(d.percent / 100, {style: 'percent'})}
+                            </span>
+                        )}
+                        <span className='ChatUploadPanel__speed'>
+                            {d.bytesPerSecond !== undefined && <DownloadSpeed bytesPerSecond={d.bytesPerSecond}/>}
+                        </span>
+                    </TransferRow>
                 ))}
             </ul>
         </li>
