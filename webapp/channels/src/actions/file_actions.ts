@@ -26,7 +26,7 @@ export interface UploadFile {
     rootId: string;
     channelId: string;
     clientId: string;
-    onProgress: (filePreviewInfo: FilePreviewInfo) => void;
+    onProgress: (filePreviewInfo: FilePreviewInfo, loaded: number) => void;
     onSuccess: (data: any, channelId: string, rootId: string) => void;
     onError: (err: string | ServerError, clientId: string, channelId: string, rootId: string) => void;
 }
@@ -66,14 +66,15 @@ export function uploadFile({file, name, type, rootId, channelId, clientId, onPro
 
         if (onProgress && xhr.upload) {
             xhr.upload.onprogress = (event) => {
-                const percent = Math.floor((event.loaded / event.total) * 100);
+                const total = event.total || file.size;
+                const percent = total > 0 ? Math.min(100, Math.floor((event.loaded * 100) / total)) : 0;
                 const filePreviewInfo = {
                     clientId,
                     name,
                     percent,
                     type,
                 } as FilePreviewInfo;
-                onProgress(filePreviewInfo);
+                onProgress(filePreviewInfo, event.loaded);
             };
         }
 

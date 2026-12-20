@@ -19,38 +19,65 @@ import type {GlobalState} from 'types/store';
 
 import './chat_upload_panel.scss';
 
+const speedUnits = ['byte-per-second', 'kilobyte-per-second', 'megabyte-per-second', 'gigabyte-per-second'];
+
+const TransferSpeed = ({bytesPerSecond}: {bytesPerSecond: number}) => {
+    const intl = useIntl();
+    let value = bytesPerSecond;
+    let unit = 0;
+    while (value >= 1024 && unit < speedUnits.length - 1) {
+        value /= 1024;
+        unit++;
+    }
+
+    return intl.formatNumber(value, {style: 'unit', unit: speedUnits[unit], maximumFractionDigits: 1});
+};
+
 type RowProps = {
-    name: string;
-    percent: number | undefined;
+    transfer: BackgroundUpload | BackgroundDownload;
     icon: React.ReactNode;
     cancelLabel: string;
     onCancel: () => void;
-    children?: React.ReactNode;
 };
 
-const TransferRow = ({name, percent, icon, cancelLabel, onCancel, children}: RowProps) => (
-    <li>
-        <div className='ChatUploadPanel__name'>
-            {icon}
-            <span title={name}>{name}</span>
-            <IconButton
-                size='x-small'
-                icon={<Icon glyph={<CloseIcon/>}/>}
-                aria-label={cancelLabel}
-                onClick={onCancel}
-            />
-        </div>
-        <div className='ChatUploadPanel__progress'>
-            <ProgressBar
-                size='small'
-                value={percent}
-                indeterminate={percent === undefined}
-                aria-label={name}
-            />
-            {children}
-        </div>
-    </li>
-);
+const TransferRow = ({transfer, icon, cancelLabel, onCancel}: RowProps) => {
+    const intl = useIntl();
+    const {name, percent, bytesPerSecond} = transfer;
+
+    return (
+        <li>
+            <div className='ChatUploadPanel__name'>
+                {icon}
+                <span title={name}>{name}</span>
+                <IconButton
+                    size='x-small'
+                    icon={<Icon glyph={<CloseIcon/>}/>}
+                    aria-label={cancelLabel}
+                    onClick={onCancel}
+                />
+            </div>
+            <div className='ChatUploadPanel__progress'>
+                <ProgressBar
+                    size='small'
+                    value={percent}
+                    indeterminate={percent === undefined}
+                    aria-label={name}
+                />
+                {percent !== undefined && (
+                    <span
+                        className='ChatUploadPanel__percent'
+                        aria-hidden='true'
+                    >
+                        {intl.formatNumber(percent / 100, {style: 'percent'})}
+                    </span>
+                )}
+                <span className='ChatUploadPanel__speed'>
+                    {bytesPerSecond !== undefined && <TransferSpeed bytesPerSecond={bytesPerSecond}/>}
+                </span>
+            </div>
+        </li>
+    );
+};
 
 type GroupProps = {
     draftKey: string;
@@ -92,8 +119,7 @@ const UploadGroup = ({draftKey, uploads, autoSend}: GroupProps) => {
                 {uploads.map((u) => (
                     <TransferRow
                         key={u.clientId}
-                        name={u.name}
-                        percent={u.percent}
+                        transfer={u}
                         icon={<UploadOutlineIcon size={16}/>}
                         cancelLabel={intl.formatMessage({id: 'chat_upload_panel.cancel', defaultMessage: 'Cancel upload of {name}'}, {name: u.name})}
                         onCancel={() => cancelUpload(u.clientId)}
@@ -102,20 +128,6 @@ const UploadGroup = ({draftKey, uploads, autoSend}: GroupProps) => {
             </ul>
         </li>
     );
-};
-
-const speedUnits = ['byte-per-second', 'kilobyte-per-second', 'megabyte-per-second', 'gigabyte-per-second'];
-
-const DownloadSpeed = ({bytesPerSecond}: {bytesPerSecond: number}) => {
-    const intl = useIntl();
-    let value = bytesPerSecond;
-    let unit = 0;
-    while (value >= 1024 && unit < speedUnits.length - 1) {
-        value /= 1024;
-        unit++;
-    }
-
-    return intl.formatNumber(value, {style: 'unit', unit: speedUnits[unit], maximumFractionDigits: 1});
 };
 
 const DownloadGroup = ({downloads}: {downloads: BackgroundDownload[]}) => {
@@ -133,24 +145,11 @@ const DownloadGroup = ({downloads}: {downloads: BackgroundDownload[]}) => {
                 {downloads.map((d) => (
                     <TransferRow
                         key={d.id}
-                        name={d.name}
-                        percent={d.percent}
+                        transfer={d}
                         icon={<DownloadOutlineIcon size={16}/>}
                         cancelLabel={intl.formatMessage({id: 'chat_upload_panel.cancel_download', defaultMessage: 'Cancel download of {name}'}, {name: d.name})}
                         onCancel={() => cancelDownload(d.id)}
-                    >
-                        {d.percent !== undefined && (
-                            <span
-                                className='ChatUploadPanel__percent'
-                                aria-hidden='true'
-                            >
-                                {intl.formatNumber(d.percent / 100, {style: 'percent'})}
-                            </span>
-                        )}
-                        <span className='ChatUploadPanel__speed'>
-                            {d.bytesPerSecond !== undefined && <DownloadSpeed bytesPerSecond={d.bytesPerSecond}/>}
-                        </span>
-                    </TransferRow>
+                    />
                 ))}
             </ul>
         </li>

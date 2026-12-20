@@ -4,7 +4,7 @@
 import React from 'react';
 
 import {act, fireEvent, renderWithContext, screen, userEvent} from 'tests/react_testing_utils';
-import {addUpload, cancelDownload, cancelUpload, isAutoSend, removeUpload, setAutoSend, setUploadPercent, startDownload} from 'utils/background_uploads';
+import {addUpload, cancelDownload, cancelUpload, isAutoSend, removeUpload, setAutoSend, setUploadProgress, startDownload} from 'utils/background_uploads';
 import {TestHelper} from 'utils/test_helper';
 
 import ChatUploadPanel from './chat_upload_panel';
@@ -69,13 +69,42 @@ describe('ChatUploadPanel', () => {
         expect(screen.getByText('Town Square')).toBeInTheDocument();
         expect(screen.getByText('Reply in ch2')).toBeInTheDocument();
 
-        act(() => setUploadPercent('a', 40));
+        act(() => setUploadProgress('a', 40, 400));
         expect(screen.getByRole('progressbar', {name: 'a.png'})).toHaveAttribute('aria-valuenow', '40');
+        expect(screen.getByText('40%')).toBeVisible();
 
         const header = screen.getByRole('button', {name: /Uploading 3 files/});
         await userEvent.click(header);
         expect(header).toHaveAttribute('aria-expanded', 'false');
         expect(screen.queryByText('a.png')).not.toBeInTheDocument();
+    });
+
+    test('tracks upload speeds independently even when the displayed percentage stays the same', () => {
+        jest.useFakeTimers({doNotFake: []});
+        renderWithContext(<ChatUploadPanel/>, state);
+        act(() => {
+            addUpload(makeUpload('a', 'ch1'));
+            addUpload(makeUpload('b', 'ch1'));
+            setUploadProgress('a', 1, 1024 ** 2);
+            setUploadProgress('b', 20, 2048);
+            jest.advanceTimersByTime(500);
+        });
+        expect(screen.getByText('2 MB/s')).toBeVisible();
+        expect(screen.getByText('4 kB/s')).toBeVisible();
+
+        act(() => {
+            setUploadProgress('a', 1, (1024 ** 2) + 4096);
+            jest.advanceTimersByTime(500);
+        });
+        expect(screen.getByText('1%')).toBeVisible();
+        expect(screen.getByText('8 kB/s')).toBeVisible();
+        expect(screen.getByText('0 byte/s')).toBeVisible();
+
+        act(() => {
+            removeUpload('a');
+            cancelUpload('b');
+        });
+        expect(jest.getTimerCount()).toBe(0);
     });
 
     test('cancel aborts the request and takes it out of the draft', async () => {

@@ -41,7 +41,7 @@ describe('actions/file_actions', () => {
             window.XMLHttpRequest = originalXHR;
         });
 
-        function startUpload(onError: jest.Mock) {
+        function startUpload(onError: jest.Mock, onProgress = jest.fn()) {
             const store = testConfigureStore();
             store.dispatch(uploadFile({
                 file: new File(['data'], 'secret.tdf'),
@@ -50,11 +50,27 @@ describe('actions/file_actions', () => {
                 rootId: 'root1',
                 channelId: 'channel1',
                 clientId: 'client1',
-                onProgress: jest.fn(),
+                onProgress,
                 onSuccess: jest.fn(),
                 onError,
             }));
         }
+
+        test('reports the transmitted bytes alongside the preview percentage', () => {
+            const onProgress = jest.fn();
+            startUpload(jest.fn(), onProgress);
+
+            mockXhr.upload.onprogress!(new ProgressEvent('progress', {loaded: 123, total: 1000, lengthComputable: true}));
+            expect(onProgress).toHaveBeenCalledWith(expect.objectContaining({clientId: 'client1', percent: 12}), 123);
+        });
+
+        test('falls back to the file size when the upload total is unavailable', () => {
+            const onProgress = jest.fn();
+            startUpload(jest.fn(), onProgress);
+
+            mockXhr.upload.onprogress!(new ProgressEvent('progress', {loaded: 2}));
+            expect(onProgress).toHaveBeenCalledWith(expect.objectContaining({percent: 50}), 2);
+        });
 
         test('suppresses the inline error on plugin rejection by passing an empty message', () => {
             const onError = jest.fn();

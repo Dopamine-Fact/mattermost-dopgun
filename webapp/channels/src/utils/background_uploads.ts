@@ -6,28 +6,29 @@ import {useSyncExternalStore} from 'react';
 
 import {Client4} from 'mattermost-redux/client';
 
+type Transfer = {
+    name: string;
+    xhr: XMLHttpRequest;
+    bytesPerSecond?: number;
+    speedTracker: ReturnType<typeof trackSpeed>;
+};
+
 // Uploads outlive the composer that started them, so they are tracked here instead of in component state.
 // The XHR is not serializable, which is why this lives outside Redux.
-export type BackgroundUpload = {
+export type BackgroundUpload = Transfer & {
     clientId: string;
     channelId: string;
     rootId: string;
-    name: string;
     percent: number;
-    xhr: XMLHttpRequest;
 
     // Takes the upload out of its draft, the way removing its preview in the composer does
     onCancel: () => void;
 };
 
 // Chat file downloads, shown in the same panel so they too survive channel switches
-export type BackgroundDownload = {
+export type BackgroundDownload = Transfer & {
     id: string;
-    name: string;
     percent?: number;
-    bytesPerSecond?: number;
-    speedTimer: number;
-    xhr: XMLHttpRequest;
 };
 
 type State = {
@@ -55,21 +56,55 @@ const subscribe = (listener: () => void) => {
 
 export const getDraftKey = (channelId: string, rootId?: string) => rootId || channelId;
 
-export function addUpload(upload: BackgroundUpload) {
-    setState({...state, uploads: {...state.uploads, [upload.clientId]: upload}});
+type TransferGroup = 'uploads' | 'downloads';
+
+function updateTransfer(group: TransferGroup, id: string, field: 'percent' | 'bytesPerSecond', value: number) {
+    const transfer = state[group][id];
+    if (transfer && transfer[field] !== value) {
+        setState({...state, [group]: {...state[group], [id]: {...transfer, [field]: value}}});
+    }
 }
 
-export function setUploadPercent(clientId: string, percent: number) {
-    const upload = state.uploads[clientId];
-    if (upload && upload.percent !== percent) {
-        setState({...state, uploads: {...state.uploads, [clientId]: {...upload, percent}}});
-    }
+// Sample independently of progress events so a stalled transfer drops to zero.
+function trackSpeed(group: TransferGroup, id: string) {
+    let loaded = 0;
+    let lastLoaded = 0;
+    let lastTime = performance.now();
+    const timer = window.setInterval(() => {
+        const now = performance.now();
+        const elapsed = now - lastTime;
+        if (elapsed > 0) {
+            updateTransfer(group, id, 'bytesPerSecond', Math.round(((loaded - lastLoaded) * 1000) / elapsed));
+            lastLoaded = loaded;
+            lastTime = now;
+        }
+    }, 500);
+
+    return {
+        record: (bytes: number) => {
+            loaded = bytes;
+        },
+        stop: () => window.clearInterval(timer),
+    };
+}
+
+export function addUpload(upload: Omit<BackgroundUpload, 'speedTracker'>) {
+    const {clientId} = upload;
+    state.uploads[clientId]?.speedTracker.stop();
+    const speedTracker = trackSpeed('uploads', clientId);
+    setState({...state, uploads: {...state.uploads, [clientId]: {...upload, speedTracker}}});
+}
+
+export function setUploadProgress(clientId: string, percent: number, loaded: number) {
+    state.uploads[clientId]?.speedTracker.record(loaded);
+    updateTransfer('uploads', clientId, 'percent', percent);
 }
 
 export function removeUpload(clientId: string) {
     if (!state.uploads[clientId]) {
         return;
     }
+    state.uploads[clientId].speedTracker.stop();
     const uploads = {...state.uploads};
     Reflect.deleteProperty(uploads, clientId);
     setState({...state, uploads});
@@ -114,18 +149,11 @@ function saveLink(href: string, name: string) {
     a.remove();
 }
 
-function updateDownload(id: string, field: 'percent' | 'bytesPerSecond', value: number) {
-    const download = state.downloads[id];
-    if (download && download[field] !== value) {
-        setState({...state, downloads: {...state.downloads, [id]: {...download, [field]: value}}});
-    }
-}
-
 function removeDownload(id: string) {
     if (!state.downloads[id]) {
         return;
     }
-    window.clearInterval(state.downloads[id].speedTimer);
+    state.downloads[id].speedTracker.stop();
     const downloads = {...state.downloads};
     Reflect.deleteProperty(downloads, id);
     setState({...state, downloads});
@@ -144,23 +172,10 @@ export function startDownload(url: string, name: string, fileSize = 0) {
         }
     });
 
-    // Sample independently of progress events so a stalled download drops to zero.
-    let loaded = 0;
-    let lastLoaded = 0;
-    let lastTime = performance.now();
-    const speedTimer = window.setInterval(() => {
-        const now = performance.now();
-        const elapsed = now - lastTime;
-        if (elapsed > 0) {
-            updateDownload(id, 'bytesPerSecond', Math.round(((loaded - lastLoaded) * 1000) / elapsed));
-            lastLoaded = loaded;
-            lastTime = now;
-        }
-    }, 500);
-
+    const speedTracker = trackSpeed('downloads', id);
     let total: number | undefined;
     xhr.onprogress = (e) => {
-        loaded = e.loaded;
+        speedTracker.record(e.loaded);
         if (e.lengthComputable && e.total > 0) {
             total = e.total;
         } else if (total === undefined) {
@@ -169,7 +184,7 @@ export function startDownload(url: string, name: string, fileSize = 0) {
             total = Number.isFinite(uncompressed) && uncompressed > 0 ? uncompressed : fileSize;
         }
         if (total > 0 && Number.isFinite(total)) {
-            updateDownload(id, 'percent', Math.min(100, Math.floor((loaded * 100) / total)));
+            updateTransfer('downloads', id, 'percent', Math.min(100, Math.floor((e.loaded * 100) / total)));
         }
     };
     xhr.onload = () => {
@@ -189,7 +204,7 @@ export function startDownload(url: string, name: string, fileSize = 0) {
         saveLink(url, name);
     };
 
-    setState({...state, downloads: {...state.downloads, [id]: {id, name, xhr, speedTimer}}});
+    setState({...state, downloads: {...state.downloads, [id]: {id, name, xhr, speedTracker}}});
     xhr.send();
 }
 

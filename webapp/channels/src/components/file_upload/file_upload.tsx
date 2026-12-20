@@ -25,7 +25,7 @@ import KeyboardShortcutSequence, {KEYBOARD_SHORTCUTS} from 'components/keyboard_
 import Menu from 'components/widgets/menu/menu';
 import MenuWrapper from 'components/widgets/menu/menu_wrapper';
 
-import {abortUpload, addUpload, removeUpload, setUploadPercent} from 'utils/background_uploads';
+import {abortUpload, addUpload, removeUpload, setUploadProgress} from 'utils/background_uploads';
 import Constants from 'utils/constants';
 import DelayedAction from 'utils/delayed_action';
 import dragster from 'utils/dragster';
@@ -325,8 +325,8 @@ export class FileUpload extends PureComponent<Props, State> {
                 rootId: rootId || '',
                 channelId,
                 clientId,
-                onProgress: (info) => {
-                    setUploadPercent(clientId, info.percent ?? 0);
+                onProgress: (info, loaded) => {
+                    setUploadProgress(clientId, info.percent ?? 0, loaded);
                     this.props.onUploadProgress(info);
                 },
                 onSuccess: this.fileUploadSuccess,
