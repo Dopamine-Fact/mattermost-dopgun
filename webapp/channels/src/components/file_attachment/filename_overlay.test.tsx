@@ -64,6 +64,6 @@ describe('components/file_attachment/FilenameOverlay', () => {
 
         await userEvent.click(screen.getByRole('link', {name: 'download'}));
 
-        expect(trackDownloadClick).toHaveBeenCalledWith(expect.anything(), 'test_filename');
+        expect(trackDownloadClick).toHaveBeenCalledWith(expect.anything(), fileInfo.name, fileInfo.size);
     });
 });

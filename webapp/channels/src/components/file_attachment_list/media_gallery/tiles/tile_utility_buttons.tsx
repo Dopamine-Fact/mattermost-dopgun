@@ -111,7 +111,7 @@ const TileUtilityButtons = ({fileInfo, enablePublicLink}: Props) => {
                     href={getFileDownloadUrl(fileInfo.id)}
                     className='style--none size-aware-image__download'
                     download={true}
-                    onClick={(e) => trackDownloadClick(e, fileInfo.name)}
+                    onClick={(e) => trackDownloadClick(e, fileInfo.name, fileInfo.size)}
                     role='button'
                     aria-label={intl.formatMessage({id: 'single_image_view.download_tooltip', defaultMessage: 'Download'})}
                 >

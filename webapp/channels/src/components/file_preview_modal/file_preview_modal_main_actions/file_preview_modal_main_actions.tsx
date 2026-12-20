@@ -156,7 +156,7 @@ const FilePreviewModalMainActions: React.FC<Props> = ({
                     href={fileURL}
                     location='file_preview_modal_main_actions'
                     download={filename}
-                    onClick={isFileInfo(fileInfo) ? (e) => trackDownloadClick(e, filename) : undefined}
+                    onClick={isFileInfo(fileInfo) ? (e) => trackDownloadClick(e, filename, fileInfo.size) : undefined}
                 />
             </IconButton>
         </WithTooltip>

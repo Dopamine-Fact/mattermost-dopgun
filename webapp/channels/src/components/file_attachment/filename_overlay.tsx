@@ -95,7 +95,7 @@ export default class FilenameOverlay extends React.PureComponent<Props> {
                             className='btn btn-icon btn-sm'
                             download={fileName}
                             location='filename_overlay'
-                            onClick={(e) => trackDownloadClick(e, fileName)}
+                            onClick={(e) => trackDownloadClick(e, fileName, fileInfo.size)}
                         >
                             {children || trimmedFilename}
                         </ExternalLink>

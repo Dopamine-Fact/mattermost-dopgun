@@ -31,11 +31,11 @@ const state = {
 
 describe('ChatUploadPanel', () => {
     const realXhr = global.XMLHttpRequest;
-    const xhrs: Array<{abort: jest.Mock}> = [];
+    const xhrs: Array<{abort: jest.Mock; onprogress?: (event: ProgressEvent) => void}> = [];
 
     beforeEach(() => {
         global.XMLHttpRequest = jest.fn(() => {
-            const xhr = {open: jest.fn(), setRequestHeader: jest.fn(), send: jest.fn(), abort: jest.fn()};
+            const xhr = {open: jest.fn(), setRequestHeader: jest.fn(), getResponseHeader: jest.fn(() => null), send: jest.fn(), abort: jest.fn()};
             xhrs.push(xhr);
             return xhr;
         }) as unknown as typeof XMLHttpRequest;
@@ -115,11 +115,20 @@ describe('ChatUploadPanel', () => {
         expect(screen.getByRole('status')).toHaveTextContent(/^Uploading 2 files$/);
     });
 
-    test('shows the panel for downloads alone', () => {
+    test('shows indeterminate progress until a download has a usable total', () => {
         act(() => startDownload('http://localhost/api/v4/files/f2?download=1', 'x.zip'));
         renderWithContext(<ChatUploadPanel/>, state);
 
         expect(screen.getByRole('status')).toHaveTextContent(/^Downloading 1 file$/);
+        const bar = screen.getByRole('progressbar', {name: 'x.zip'});
+        expect(bar).not.toHaveAttribute('aria-valuenow');
+
+        const xhr = xhrs[xhrs.length - 1];
+        act(() => xhr.onprogress!(new ProgressEvent('progress', {loaded: 10, lengthComputable: true, total: 0})));
+        expect(bar).not.toHaveAttribute('aria-valuenow');
+
+        act(() => xhr.onprogress!(new ProgressEvent('progress', {loaded: 40, lengthComputable: true, total: 100})));
+        expect(bar).toHaveAttribute('aria-valuenow', '40');
     });
 
     // jsdom has no PointerEvent, so pointer events are sent as mouse events that carry coordinates

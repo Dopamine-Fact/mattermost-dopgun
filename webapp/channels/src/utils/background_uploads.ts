@@ -24,7 +24,7 @@ export type BackgroundUpload = {
 export type BackgroundDownload = {
     id: string;
     name: string;
-    percent: number;
+    percent?: number;
     xhr: XMLHttpRequest;
 };
 
@@ -129,7 +129,7 @@ function removeDownload(id: string) {
 }
 
 // shortcut: the whole file is held in memory as a blob before it is saved; stream to disk if very large files become common.
-export function startDownload(url: string, name: string) {
+export function startDownload(url: string, name: string, fileSize = 0) {
     const id = `download-${nextDownloadId++}`;
     const xhr = new XMLHttpRequest();
     xhr.open('GET', url, true);
@@ -141,9 +141,17 @@ export function startDownload(url: string, name: string) {
         }
     });
 
+    let total: number | undefined;
     xhr.onprogress = (e) => {
-        if (e.lengthComputable) {
-            setDownloadPercent(id, Math.round((e.loaded / e.total) * 100));
+        if (e.lengthComputable && e.total > 0) {
+            total = e.total;
+        } else if (total === undefined) {
+            // Gzip responses can omit Content-Length. Proxies may also strip the size header.
+            const uncompressed = Number(xhr.getResponseHeader('X-Uncompressed-Content-Length'));
+            total = Number.isFinite(uncompressed) && uncompressed > 0 ? uncompressed : fileSize;
+        }
+        if (total > 0 && Number.isFinite(total)) {
+            setDownloadPercent(id, Math.min(100, Math.floor((e.loaded * 100) / total)));
         }
     };
     xhr.onload = () => {
@@ -163,7 +171,7 @@ export function startDownload(url: string, name: string) {
         saveLink(url, name);
     };
 
-    setState({...state, downloads: {...state.downloads, [id]: {id, name, percent: 0, xhr}}});
+    setState({...state, downloads: {...state.downloads, [id]: {id, name, xhr}}});
     xhr.send();
 }
 
@@ -173,12 +181,12 @@ export function cancelDownload(id: string) {
 }
 
 // A plain click on a download link goes through the panel; modified clicks (new tab, save as) stay with the browser
-export function trackDownloadClick(e: React.MouseEvent<HTMLElement>, name: string) {
+export function trackDownloadClick(e: React.MouseEvent<HTMLElement>, name: string, fileSize?: number) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
         return;
     }
     e.preventDefault();
-    startDownload((e.currentTarget as HTMLAnchorElement).href, name);
+    startDownload((e.currentTarget as HTMLAnchorElement).href, name, fileSize);
 }
 
 export function useBackgroundUploads() {

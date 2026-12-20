@@ -20,6 +20,7 @@ class FakeXhr {
         this.url = url;
     });
     setRequestHeader = jest.fn();
+    getResponseHeader = jest.fn().mockReturnValue(null);
     send = jest.fn();
     abort = jest.fn();
     constructor() {
@@ -45,6 +46,7 @@ describe('background downloads', () => {
     });
 
     afterEach(() => {
+        act(() => Object.keys(getState().downloads).forEach(cancelDownload));
         global.XMLHttpRequest = realXhr;
         jest.restoreAllMocks();
     });
@@ -53,7 +55,9 @@ describe('background downloads', () => {
         act(() => startDownload('http://localhost/api/v4/files/f1?download=1', 'report.pdf'));
         const xhr = FakeXhr.last;
         expect(xhr.send).toHaveBeenCalled();
-        expect(Object.values(getState().downloads)).toMatchObject([{name: 'report.pdf', percent: 0}]);
+        const [download] = Object.values(getState().downloads);
+        expect(download.name).toBe('report.pdf');
+        expect(download.percent).toBeUndefined();
 
         act(() => xhr.onprogress!({lengthComputable: true, loaded: 25, total: 100}));
         expect(Object.values(getState().downloads)[0].percent).toBe(25);
@@ -63,6 +67,29 @@ describe('background downloads', () => {
         act(() => xhr.onload!());
         expect(getState().downloads).toEqual({});
         expect(clicked).toEqual([{href: 'blob:file', download: 'report.pdf'}]);
+    });
+
+    test('uses the uncompressed size for gzip responses without a computable length', () => {
+        act(() => startDownload('/files/f1', 'report.pdf'));
+        const xhr = FakeXhr.last;
+        xhr.getResponseHeader.mockReturnValue('400');
+
+        act(() => xhr.onprogress!({lengthComputable: false, loaded: 100, total: 0}));
+        const [download] = Object.values(getState().downloads);
+        expect(xhr.getResponseHeader).toHaveBeenCalledWith('X-Uncompressed-Content-Length');
+        expect(download.percent).toBe(25);
+    });
+
+    test('uses the attachment size for an invalid size header, then prefers the measured total', () => {
+        act(() => startDownload('/files/f1', 'report.pdf', 400));
+        const xhr = FakeXhr.last;
+        xhr.getResponseHeader.mockReturnValue('invalid');
+        act(() => xhr.onprogress!({lengthComputable: false, loaded: 100, total: 0}));
+        const [download] = Object.values(getState().downloads);
+        expect(download.percent).toBe(25);
+
+        act(() => xhr.onprogress!({lengthComputable: true, loaded: 150, total: 300}));
+        expect(getState().downloads[download.id].percent).toBe(50);
     });
 
     test('falls back to the browser download when the request fails', () => {
@@ -98,7 +125,7 @@ describe('background downloads', () => {
         a.href = 'http://localhost/api/v4/files/f5?download=1';
         const click = (init: Partial<React.MouseEvent<HTMLElement>>) => {
             const e = {button: 0, defaultPrevented: false, currentTarget: a, preventDefault: jest.fn(), ...init} as unknown as React.MouseEvent<HTMLElement>;
-            act(() => trackDownloadClick(e, 'd.png'));
+            act(() => trackDownloadClick(e, 'd.png', 200));
             return e;
         };
 
@@ -107,6 +134,7 @@ describe('background downloads', () => {
 
         expect(click({}).preventDefault).toHaveBeenCalled();
         expect(FakeXhr.last.url).toBe(a.href);
-        act(() => cancelDownload(Object.keys(getState().downloads)[0]));
+        act(() => FakeXhr.last.onprogress!({lengthComputable: false, loaded: 100, total: 0}));
+        expect(Object.values(getState().downloads)[0].percent).toBe(50);
     });
 });

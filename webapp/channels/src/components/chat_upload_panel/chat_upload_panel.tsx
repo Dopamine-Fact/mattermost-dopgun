@@ -21,7 +21,7 @@ import './chat_upload_panel.scss';
 
 type RowProps = {
     name: string;
-    percent: number;
+    percent: number | undefined;
     icon: React.ReactNode;
     cancelLabel: string;
     onCancel: () => void;
@@ -42,6 +42,7 @@ const TransferRow = ({name, percent, icon, cancelLabel, onCancel}: RowProps) => 
         <ProgressBar
             size='small'
             value={percent}
+            indeterminate={percent === undefined}
             aria-label={name}
         />
     </li>
