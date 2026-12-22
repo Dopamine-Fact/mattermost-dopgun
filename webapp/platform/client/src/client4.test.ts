@@ -691,6 +691,16 @@ describe('Client4', () => {
     });
 
     describe('doFetchWithResponse', () => {
+        test('preserves the HTTP status of a plain text rate limit response', async () => {
+            const client = new Client4();
+            client.setUrl('http://mattermost.example.com');
+            nock(client.getBaseRoute()).
+                get('/users/me').
+                reply(429, 'limit exceeded\n', {'Content-Type': 'text/plain; charset=utf-8'});
+
+            await expect(client.getMe()).rejects.toMatchObject({status_code: 429});
+        });
+
         test('serverVersion should be set from response header', async () => {
             const client = new Client4();
             client.setUrl('http://mattermost.example.com');

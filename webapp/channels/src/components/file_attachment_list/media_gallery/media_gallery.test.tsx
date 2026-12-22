@@ -84,6 +84,90 @@ describe('MediaGallery', () => {
         expect(onClick).toHaveBeenCalledWith(1);
     });
 
+    it('spaces out visible previews across posts and skips tiles scrolled away or unmounted', () => {
+        jest.useFakeTimers();
+        const originalObserver = window.IntersectionObserver;
+        const visibility = new Map<Element, (visible: boolean) => void>();
+        window.IntersectionObserver = jest.fn((callback) => ({
+            observe: (tile: Element) => visibility.set(tile, (isIntersecting) => callback([{isIntersecting}])),
+            disconnect: jest.fn(),
+        })) as unknown as typeof IntersectionObserver;
+
+        try {
+            const gallery = (id: string) => (
+                <MediaGallery
+                    fileInfos={['a', 'b'].map((name) => fileInfo({id: id + name, name: id + name + '.png'}))}
+                    postId={id}
+                    onItemClick={jest.fn()}
+                />
+            );
+            const first = renderWithContext(gallery('first'), baseState);
+            const second = renderWithContext(gallery('second'), baseState);
+            const [a, b, c, d] = screen.getAllByTestId('media-gallery-tile');
+            expect(screen.queryAllByRole('img')).toHaveLength(0);
+
+            act(() => {
+                visibility.get(a)!(true);
+                visibility.get(b)!(true);
+                visibility.get(c)!(true);
+                visibility.get(d)!(true);
+            });
+            expect(screen.getByRole('img')).toHaveAttribute('src', expect.stringContaining('/firsta/preview'));
+
+            first.unmount();
+            act(() => {
+                visibility.get(c)!(false);
+                jest.advanceTimersByTime(150);
+            });
+            expect(screen.getByRole('img')).toHaveAttribute('src', expect.stringContaining('/secondb/preview'));
+
+            act(() => {
+                visibility.get(c)!(true);
+                jest.advanceTimersByTime(150);
+            });
+            expect(screen.getAllByRole('img')).toHaveLength(2);
+            second.unmount();
+        } finally {
+            window.IntersectionObserver = originalObserver;
+            jest.runOnlyPendingTimers();
+            jest.useRealTimers();
+        }
+    });
+
+    it('staggers failed gallery previews and stops after one retry per image', () => {
+        jest.useFakeTimers();
+        try {
+            renderWithContext(
+                <MediaGallery
+                    fileInfos={[fileInfo({id: 'a'}), fileInfo({id: 'b'})]}
+                    postId='p1'
+                    onItemClick={jest.fn()}
+                />,
+                baseState,
+            );
+
+            const [a, b] = screen.getAllByRole('img') as HTMLImageElement[];
+            const retryA = jest.spyOn(a, 'src', 'set');
+            const retryB = jest.spyOn(b, 'src', 'set');
+            fireEvent.error(a);
+            fireEvent.error(b);
+            jest.advanceTimersByTime(1000);
+            expect(retryA).toHaveBeenCalledWith(expect.stringContaining('/a/preview'));
+            expect(retryB).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(150);
+            expect(retryB).toHaveBeenCalledWith(expect.stringContaining('/b/preview'));
+
+            fireEvent.error(a);
+            fireEvent.error(b);
+            jest.runAllTimers();
+            expect(retryA).toHaveBeenCalledTimes(1);
+            expect(retryB).toHaveBeenCalledTimes(1);
+        } finally {
+            jest.restoreAllMocks();
+            jest.useRealTimers();
+        }
+    });
+
     it('renders a video tile for mp4 files', () => {
         const onClick = jest.fn();
         renderWithContext(
@@ -339,6 +423,7 @@ describe('MediaGallery', () => {
         expect(rows).not.toBeNull();
         expect(rows).toHaveClass('MediaGallery__rows--collapsed');
         expect(rows).toHaveAttribute('aria-hidden', 'true');
+        expect(container.querySelector('img[src]')).not.toBeInTheDocument();
     });
 
     it('renders a collapse toggle for a collapsed single video', async () => {

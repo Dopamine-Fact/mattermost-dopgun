@@ -1,14 +1,16 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
+import {useMergeRefs} from '@floating-ui/react';
 import classNames from 'classnames';
-import React, {memo, forwardRef} from 'react';
+import React, {memo, forwardRef, useEffect, useRef, useState} from 'react';
 import type {HTMLAttributes, RefObject, SyntheticEvent} from 'react';
 import {useIntl} from 'react-intl';
 
 import {Client4} from 'mattermost-redux/client';
 
 import BotDefaultIcon from 'images/bot_default_icon.png';
+import {deferImagePreview, retryImageOnce} from 'utils/defer_image_preview';
 
 import './avatar.scss';
 
@@ -55,8 +57,11 @@ type Props = {
 
 type Attrs = HTMLAttributes<HTMLElement>;
 
-const isURLForUser = (url: string) => url.startsWith(Client4.getUsersRoute());
-const replaceURLWithDefaultImageURL = (url: string) => url.replace(/\?_=(\w+)/, '/default');
+const isURLForUser = (url: string) => url.startsWith(Client4.getUsersRoute() + '/') && (/\/image(?:\?.*)?$/).test(url);
+
+// Remember only URLs, leaving the pictures and their expiration to the browser.
+const recentAvatars = new Set<string>();
+const MAX_RECENT_AVATARS = 128;
 
 const Avatar = forwardRef<HTMLElement, Props & Attrs>(({
     url,
@@ -69,6 +74,22 @@ const Avatar = forwardRef<HTMLElement, Props & Attrs>(({
     const {formatMessage} = useIntl();
 
     const classes = classNames(`Avatar Avatar-${size}`, attrs.className);
+    const imageRef = useRef<HTMLImageElement>(null);
+    const mergedRef = useMergeRefs<HTMLElement>([ref, imageRef]);
+    const [startedUrl, setStartedUrl] = useState(() => (url && recentAvatars.has(url) ? url : undefined));
+    const userImage = url && isURLForUser(url);
+    const deferred = !text && userImage && url !== startedUrl && typeof IntersectionObserver !== 'undefined';
+
+    useEffect(() => {
+        if (!deferred || !imageRef.current) {
+            return undefined;
+        }
+        if (url && recentAvatars.has(url)) {
+            setStartedUrl(url);
+            return undefined;
+        }
+        return deferImagePreview(imageRef.current, () => setStartedUrl(url), url);
+    }, [deferred, url]);
 
     if (text) {
         return (
@@ -81,18 +102,38 @@ const Avatar = forwardRef<HTMLElement, Props & Attrs>(({
         );
     }
 
-    function handleOnError(e: SyntheticEvent<HTMLImageElement, Event>) {
-        const fallbackSrc = (url && isURLForUser(url)) ? replaceURLWithDefaultImageURL(url) : BotDefaultIcon;
+    function handleLoad(e: SyntheticEvent<HTMLImageElement>) {
+        if (userImage && url && e.currentTarget.getAttribute('src') === url) {
+            recentAvatars.add(url);
+            if (recentAvatars.size > MAX_RECENT_AVATARS) {
+                recentAvatars.delete(recentAvatars.values().next().value!);
+            }
+        }
+        attrs.onLoad?.(e);
+    }
 
-        if (e.currentTarget.src !== fallbackSrc) {
-            e.currentTarget.src = fallbackSrc;
+    function handleOnError(e: SyntheticEvent<HTMLImageElement, Event>) {
+        const image = e.currentTarget;
+
+        // Compare the literal attribute because image.src resolves relative URLs.
+        if (image.getAttribute('src') !== url || url === BotDefaultIcon || url?.endsWith('/image/default')) {
+            return;
+        }
+
+        if (userImage && url) {
+            recentAvatars.delete(url);
+            if (!retryImageOnce(image)) {
+                image.src = url.replace(/\?.*$/, '') + '/default';
+            }
+        } else {
+            image.src = BotDefaultIcon;
         }
     }
 
     return (
         <img
             {...attrs}
-            ref={ref as RefObject<HTMLImageElement | null>}
+            ref={mergedRef}
             className={classes}
             alt={alt ?? formatMessage({id: 'avatar.alt', defaultMessage: '{username} profile image'}, {
                 username: username || 'user',
@@ -100,8 +141,9 @@ const Avatar = forwardRef<HTMLElement, Props & Attrs>(({
 
             // Callers use an empty url to mean "no picture available", but an empty src makes the
             // browser re-request the current page, so go straight to the fallback image instead
-            src={url || BotDefaultIcon}
+            src={deferred ? undefined : url || BotDefaultIcon}
             loading='lazy'
+            onLoad={handleLoad}
             onError={handleOnError}
         />
     );

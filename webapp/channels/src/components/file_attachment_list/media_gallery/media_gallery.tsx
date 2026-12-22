@@ -230,6 +230,7 @@ const MediaGallery = ({fileInfos, postId, compactDisplay, isEmbedVisible = true,
                                 index={idx}
                                 total={tiles.length}
                                 enablePublicLink={enablePublicLink}
+                                isEmbedVisible={isEmbedVisible}
                                 onClick={handleClick}
                             />
                         );

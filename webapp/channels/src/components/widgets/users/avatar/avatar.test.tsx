@@ -7,7 +7,7 @@ import {Client4} from 'mattermost-redux/client';
 
 import BotDefaultIcon from 'images/bot_default_icon.png';
 import {withIntl} from 'tests/helpers/intl-test-helper';
-import {fireEvent, render, screen} from 'tests/react_testing_utils';
+import {act, fireEvent, render, screen} from 'tests/react_testing_utils';
 
 import Avatar, {getAvatarWidth} from './avatar';
 
@@ -74,23 +74,94 @@ describe('components/widgets/users/Avatar', () => {
         expect(avatar).toBeInTheDocument();
     });
 
-    test('should handle image load error with user avatar fallback', () => {
-        // Client4.getUsersRoute() returns the API route for user avatars (e.g., /api/v4/users)
-        // This is used to distinguish user avatars from bot/plugin avatars for proper fallback handling
-        const userAvatarUrl = `${Client4.getUsersRoute()}/userid123/image?_=123456`;
+    describe('user profile requests', () => {
+        const originalObserver = window.IntersectionObserver;
 
-        render(withIntl(
-            <Avatar url={userAvatarUrl}/>,
-        ));
+        beforeEach(() => {
+            jest.useFakeTimers();
+        });
 
-        const avatar = screen.getByRole('img') as HTMLImageElement;
-        expect(avatar.src).toContain('userid123');
+        afterEach(() => {
+            window.IntersectionObserver = originalObserver;
+            jest.runAllTimers();
+            jest.useRealTimers();
+            jest.restoreAllMocks();
+        });
 
-        // Simulate image error event - fireEvent used because userEvent doesn't support image loading events
-        fireEvent.error(avatar);
+        test('queues visible avatars by URL and skips avatars outside the viewport', () => {
+            const visibility = new Map<Element, (visible: boolean) => void>();
+            window.IntersectionObserver = jest.fn((callback) => ({
+                observe: (image: Element) => visibility.set(image, (isIntersecting) => callback([{isIntersecting}])),
+                disconnect: jest.fn(),
+            })) as unknown as typeof IntersectionObserver;
 
-        // Should fall back to default user avatar (replace ?_= with /default)
-        expect(avatar.src).toContain('/default');
+            const first = Client4.getProfilePictureUrl('first', 123);
+            const second = Client4.getProfilePictureUrl('second', 123);
+            const third = Client4.getProfilePictureUrl('third', 123);
+            render(withIntl(
+                <>
+                    <Avatar url={first}/>
+                    <Avatar url={second}/>
+                    <Avatar url={second}/>
+                    <Avatar url={third}/>
+                </>,
+            ));
+
+            const [a, b, c, d] = screen.getAllByRole('img');
+            expect(a).not.toHaveAttribute('src');
+            act(() => {
+                visibility.forEach((notify) => notify(true));
+                visibility.get(d)!(false);
+            });
+            expect(a).toHaveAttribute('src', first);
+            expect(b).not.toHaveAttribute('src');
+            act(() => jest.advanceTimersByTime(150));
+            expect(b).toHaveAttribute('src', second);
+            expect(c).toHaveAttribute('src', second);
+            act(() => jest.runAllTimers());
+            expect(d).not.toHaveAttribute('src');
+
+            fireEvent.load(b);
+            const cached = render(withIntl(<Avatar url={second}/>));
+            expect(cached.container.querySelector('img')).toHaveAttribute('src', second);
+        });
+
+        test.each([0, 123456])('retries the original profile once before falling back (update %i)', (update) => {
+            const url = Client4.getProfilePictureUrl('userid123', update);
+            render(withIntl(<Avatar url={url}/>));
+            const avatar = screen.getByRole('img') as HTMLImageElement;
+            const setSrc = jest.spyOn(avatar, 'src', 'set');
+
+            fireEvent.error(avatar);
+            fireEvent.error(avatar);
+            expect(setSrc).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(1000);
+            expect(setSrc).toHaveBeenCalledTimes(1);
+            expect(setSrc).toHaveBeenCalledWith(url);
+
+            fireEvent.error(avatar);
+            expect(avatar).toHaveAttribute('src', Client4.getDefaultProfilePictureUrl('userid123'));
+            fireEvent.error(avatar);
+            jest.runAllTimers();
+            expect(setSrc).toHaveBeenCalledTimes(2);
+        });
+
+        test('does not retry an obsolete image after a user change or unmount', () => {
+            const first = Client4.getProfilePictureUrl('first', 123);
+            const second = Client4.getProfilePictureUrl('second', 123);
+            const {rerender, unmount} = render(withIntl(<Avatar url={first}/>));
+            const avatar = screen.getByRole('img') as HTMLImageElement;
+            fireEvent.error(avatar);
+            rerender(withIntl(<Avatar url={second}/>));
+            jest.runAllTimers();
+            expect(avatar).toHaveAttribute('src', second);
+
+            const setSrc = jest.spyOn(avatar, 'src', 'set');
+            fireEvent.error(avatar);
+            unmount();
+            jest.runAllTimers();
+            expect(setSrc).not.toHaveBeenCalled();
+        });
     });
 
     test('should handle image load error with bot icon fallback', () => {

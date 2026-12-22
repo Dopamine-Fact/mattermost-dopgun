@@ -1,14 +1,15 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {useCallback} from 'react';
+import React, {useCallback, useState} from 'react';
 import type {CSSProperties} from 'react';
 import {useIntl} from 'react-intl';
 
 import type {FileInfo} from '@mattermost/types/files';
 
-import {getFilePreviewUrl, getFileThumbnailUrl, getFileUrl} from 'mattermost-redux/utils/file_utils';
+import {getFileMiniPreviewUrl, getFilePreviewUrl, getFileThumbnailUrl, getFileUrl} from 'mattermost-redux/utils/file_utils';
 
+import {deferImagePreview, retryImageOnce} from 'utils/defer_image_preview';
 import {isGIFImage} from 'utils/utils';
 
 import TileUtilityButtons from './tile_utility_buttons';
@@ -20,11 +21,19 @@ type Props = {
     index: number;
     total: number;
     enablePublicLink: boolean;
+    isEmbedVisible: boolean;
     onClick: (index: number) => void;
 };
 
-const ImageTile = ({fileInfo, index, total, enablePublicLink, onClick}: Props) => {
+const ImageTile = ({fileInfo, index, total, enablePublicLink, isEmbedVisible, onClick}: Props) => {
     const {formatMessage} = useIntl();
+    const [started, setStarted] = useState(false);
+    const observeTile = useCallback((tile: HTMLDivElement | null) => {
+        if (!tile || !isEmbedVisible || started) {
+            return undefined;
+        }
+        return deferImagePreview(tile, () => setStarted(true));
+    }, [isEmbedVisible, started]);
 
     const handleActivate = useCallback(() => {
         onClick(index);
@@ -45,8 +54,14 @@ const ImageTile = ({fileInfo, index, total, enablePublicLink, onClick}: Props) =
         }
     }, [handleActivate]);
 
-    const src = isGIFImage(fileInfo.extension) ? getFileUrl(fileInfo.id) : getFilePreviewUrl(fileInfo.id) || getFileThumbnailUrl(fileInfo.id);
+    const preview = isGIFImage(fileInfo.extension) ? getFileUrl(fileInfo.id) : getFilePreviewUrl(fileInfo.id) || getFileThumbnailUrl(fileInfo.id);
 
+    const src = started ? preview : getFileMiniPreviewUrl(fileInfo);
+    const handleImageError = useCallback((event: React.SyntheticEvent<HTMLImageElement>) => {
+        if (event.currentTarget.getAttribute('src') === preview) {
+            retryImageOnce(event.currentTarget);
+        }
+    }, [preview]);
     const label = formatMessage(
         {id: 'media_gallery.image_label', defaultMessage: 'Image {current} of {total}: {name}'},
         {current: index + 1, total, name: fileInfo.name || ''},
@@ -60,6 +75,7 @@ const ImageTile = ({fileInfo, index, total, enablePublicLink, onClick}: Props) =
 
     return (
         <div
+            ref={observeTile}
             className='MediaGallery__tile'
             role='button'
             tabIndex={0}
@@ -69,13 +85,16 @@ const ImageTile = ({fileInfo, index, total, enablePublicLink, onClick}: Props) =
             style={tileSizeVars(fileInfo)}
             onKeyDown={handleKeyDown}
         >
-            <img
-                src={src}
-                alt={fileInfo.name || ''}
-                loading='lazy'
-                style={imgStyle}
-                onClick={handleImageClick}
-            />
+            {src && (
+                <img
+                    src={src}
+                    alt={fileInfo.name || ''}
+                    loading='lazy'
+                    onError={handleImageError}
+                    style={imgStyle}
+                    onClick={handleImageClick}
+                />
+            )}
             <TileUtilityButtons
                 fileInfo={fileInfo}
                 enablePublicLink={enablePublicLink}

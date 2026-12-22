@@ -21,6 +21,7 @@ import LoadingImagePreview from 'components/loading_image_preview';
 
 import {trackDownloadClick} from 'utils/background_uploads';
 import {FileTypes} from 'utils/constants';
+import {retryImageOnce} from 'utils/defer_image_preview';
 import {copyToClipboard, getFileType} from 'utils/utils';
 
 const MIN_IMAGE_SIZE = 48;
@@ -173,8 +174,11 @@ export class SizeAwareImage extends React.PureComponent<Props, State> {
         }
     };
 
-    handleError = () => {
+    handleError = (event: SyntheticEvent<HTMLImageElement>) => {
         if (this.mounted) {
+            if (this.props.fileURL && this.isInternalImage && retryImageOnce(event.currentTarget)) {
+                return;
+            }
             if (this.props.onImageLoadFail) {
                 this.props.onImageLoadFail();
             }

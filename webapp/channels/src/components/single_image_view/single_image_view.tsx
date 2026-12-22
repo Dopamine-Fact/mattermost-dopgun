@@ -16,6 +16,7 @@ import FilePreviewModal from 'components/file_preview_modal';
 import SizeAwareImage from 'components/size_aware_image';
 
 import {FileTypes, HttpHeaders, ModalIdentifiers} from 'utils/constants';
+import {deferImagePreview} from 'utils/defer_image_preview';
 import {
     getFileType,
 } from 'utils/utils';
@@ -47,6 +48,7 @@ type State = {
 
 class SingleImageView extends React.PureComponent<Props & WrappedComponentProps, State> {
     private mounted = false;
+    private thumbnailCheckStarted = false;
     static defaultProps = {
         compactDisplay: false,
     };
@@ -66,8 +68,14 @@ class SingleImageView extends React.PureComponent<Props & WrappedComponentProps,
 
     componentDidMount() {
         this.mounted = true;
-        this.checkThumbnailAvailability();
     }
+
+    observePreview = (element: HTMLDivElement | null) => {
+        if (!element || this.state.thumbnailCheckComplete || this.thumbnailCheckStarted) {
+            return undefined;
+        }
+        return deferImagePreview(element, this.checkThumbnailAvailability);
+    };
 
     checkThumbnailAvailability = () => {
         // Probe the thumbnail endpoint to see if it's rejected by a plugin
@@ -81,6 +89,7 @@ class SingleImageView extends React.PureComponent<Props & WrappedComponentProps,
             return;
         }
 
+        this.thumbnailCheckStarted = true;
         const thumbnailUrl = getFileThumbnailUrl(fileInfo.id);
 
         // Use Client4.getOptions() to get properly authenticated request options
@@ -299,6 +308,7 @@ class SingleImageView extends React.PureComponent<Props & WrappedComponentProps,
                     {fileHeader}
                     {this.props.isEmbedVisible &&
                     <div
+                        ref={this.observePreview}
                         className={classNames('image-container', permalinkClass)}
                         style={imageContainerStyle}
                     >

@@ -99,8 +99,6 @@ describe('components/SingleImageView', () => {
     });
 
     test('should keep rejected files collapsed without reserving image space', () => {
-        mockFetch.mockImplementationOnce(() => new Promise<Response>(() => {}));
-
         const {container} = renderWithContext(
             <SingleImageView
                 {...baseProps}
@@ -108,6 +106,7 @@ describe('components/SingleImageView', () => {
             />,
         );
 
+        expect(mockFetch).not.toHaveBeenCalled();
         expect(container.querySelector('.image-name')?.textContent).toEqual(baseProps.fileInfo.name);
         expect(container.querySelector('.image-loading__container')).not.toBeInTheDocument();
         expect(container.querySelector('img')).not.toBeInTheDocument();
@@ -290,6 +289,27 @@ describe('components/SingleImageView', () => {
         });
 
         expect(container.querySelector('.image-header')?.textContent).toHaveLength(0);
+    });
+
+    test('should only check the thumbnail once after expanding a collapsed image', async () => {
+        const {rerender} = renderWithContext(
+            <SingleImageView
+                {...baseProps}
+                isEmbedVisible={false}
+            />,
+        );
+        expect(mockFetch).not.toHaveBeenCalled();
+
+        rerender(<SingleImageView {...baseProps}/>);
+        expect(await screen.findByRole('img', {hidden: true})).toHaveAttribute('src', expect.stringContaining('/file_info_id/preview'));
+        rerender(
+            <SingleImageView
+                {...baseProps}
+                isEmbedVisible={false}
+            />,
+        );
+        rerender(<SingleImageView {...baseProps}/>);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
     test('should show filename when image is collapsed', async () => {

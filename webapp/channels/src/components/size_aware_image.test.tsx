@@ -159,6 +159,31 @@ describe('components/SizeAwareImage', () => {
         expect(baseProps.onImageLoaded).toHaveBeenCalledWith({height, width});
     });
 
+    test('recovers from a transient attachment error without leaving the mini preview in place', async () => {
+        jest.useFakeTimers();
+        try {
+            const {container} = renderWithContext(
+                <SizeAwareImage
+                    {...baseProps}
+                    fileURL='/api/v4/files/first'
+                    src='/api/v4/files/first/preview'
+                />,
+                state,
+            );
+            const img = screen.getByRole('img', {hidden: true}) as HTMLImageElement;
+            const setSrc = jest.spyOn(img, 'src', 'set');
+            await simulateImageError(img);
+            expect(baseProps.onImageLoadFail).not.toHaveBeenCalled();
+            jest.runAllTimers();
+            expect(setSrc).toHaveBeenCalledWith('/api/v4/files/first/preview');
+            await simulateImageLoad(img, 300, 200);
+            expect(container.querySelector('img.image-loading__placeholder')).not.toBeInTheDocument();
+        } finally {
+            jest.restoreAllMocks();
+            jest.useRealTimers();
+        }
+    });
+
     test('should call onImageLoadFail when image load fails and should keep the placeholder', async () => {
         const {container} = renderWithContext(<SizeAwareImage {...baseProps}/>, state);
 

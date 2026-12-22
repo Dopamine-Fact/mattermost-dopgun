@@ -62,7 +62,6 @@ import type {
 import type {ContentFlaggingConfig} from '@mattermost/types/content_flagging';
 import type {Department, DepartmentCreate, DepartmentPatch, Rank, RankCreate, RankPatch} from '@mattermost/types/custom_roles';
 import type {DailyReport} from '@mattermost/types/daily_reports';
-import type {DropboxConnectionStatus, DropboxEntry, DropboxImport, DropboxListing, DriveChatFileSort, DriveItem, DriveListing, DriveShares, TeamFilesFolder, TeamFilesLayout} from '@mattermost/types/drive';
 import type {
     DataRetentionCustomPolicies,
     CreateDataRetentionCustomPolicy,
@@ -71,6 +70,7 @@ import type {
 } from '@mattermost/types/data_retention';
 import type {DeliveryTrackingConfig} from '@mattermost/types/delivery_tracking';
 import type {Draft} from '@mattermost/types/drafts';
+import type {DropboxConnectionStatus, DropboxEntry, DropboxImport, DropboxListing, DriveChatFileSort, DriveItem, DriveListing, DriveShares, TeamFilesFolder, TeamFilesLayout} from '@mattermost/types/drive';
 import type {CustomEmoji} from '@mattermost/types/emojis';
 import type {ServerError} from '@mattermost/types/errors';
 import type {FileInfo, FileUploadResponse, FileSearchResults} from '@mattermost/types/files';
@@ -113,13 +113,13 @@ import type {
     MarketplacePlugin,
 } from '@mattermost/types/marketplace';
 import type {MfaSecret} from '@mattermost/types/mfa';
+import type {PersonalNote, PersonalNotePatch, PersonalNotesQuery} from '@mattermost/types/personal_notes';
 import type {
     ClientPluginManifest,
     PluginManifest,
     PluginsResponse,
     PluginStatus,
 } from '@mattermost/types/plugins';
-import type {PersonalNote, PersonalNotePatch, PersonalNotesQuery} from '@mattermost/types/personal_notes';
 import type {Post, PostList, PostSearchResults, PostsUsageResponse, TeamsUsageResponse, PaginatedPostList, FilesUsageResponse, PostAcknowledgement, PostAnalytics, PostInfo} from '@mattermost/types/posts';
 import type {PreferenceType} from '@mattermost/types/preferences';
 import type {ProductNotices} from '@mattermost/types/product_notices';
@@ -5024,7 +5024,9 @@ export default class Client4 {
         throw new ClientError(this.getUrl(), {
             message: msg,
             server_error_id: data.id,
-            status_code: data.status_code,
+
+            // The rate limiter responds with plain text instead of an AppError.
+            status_code: data.status_code ?? response.status,
             detailed_error: data.detailed_error,
             props: data.props,
             url,

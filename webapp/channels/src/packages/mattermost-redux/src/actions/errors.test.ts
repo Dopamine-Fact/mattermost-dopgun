@@ -25,6 +25,18 @@ describe('Actions.Errors', () => {
         Client4.setEnableLogging(false);
     });
 
+    it('keeps rate limit errors local without posting to /logs', async () => {
+        const logClientError = jest.spyOn(Client4, 'logClientError');
+        try {
+            await store.dispatch(logError({message: 'limit exceeded', status_code: 429}));
+
+            expect(logClientError).not.toHaveBeenCalled();
+            expect(store.getState().errors).toMatchObject([{error: {status_code: 429}}]);
+        } finally {
+            logClientError.mockRestore();
+        }
+    });
+
     it('logError should hit /logs endpoint, unless server error', async () => {
         let count = 0;
 

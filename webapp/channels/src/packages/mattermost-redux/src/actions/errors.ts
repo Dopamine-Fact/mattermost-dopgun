@@ -70,7 +70,9 @@ export function logError(error: ServerError, options: LogErrorOptions = {}): Act
         if (message.includes('TypeError: Failed to fetch')) {
             sendToServer = false;
         }
-        if (error.server_error_id) {
+
+        // Posting to /logs consumes the same quota as the request that was throttled.
+        if (error.server_error_id || error.status_code === 429) {
             sendToServer = false;
         }
 
