@@ -4,16 +4,12 @@
 import {useEffect, useState} from 'react';
 
 import type {Department, Rank} from '@mattermost/types/custom_roles';
-import {DEPARTMENTS_CHANGED} from '@mattermost/types/custom_roles';
 
 import {Client4} from 'mattermost-redux/client';
-
-import WebSocketClient from 'client/web_websocket_client';
 
 // One request per team per session, shared by every user; a change in a team drops its entry and refreshes the open ones.
 const cached = new Map<string, Promise<Department[]>>();
 const subscribers = new Map<string, Set<() => void>>();
-let listening = false;
 
 function load(teamId: string) {
     let entry = cached.get(teamId);
@@ -25,19 +21,6 @@ function load(teamId: string) {
         cached.set(teamId, entry);
     }
     return entry;
-}
-
-function listen() {
-    if (listening) {
-        return;
-    }
-    listening = true;
-    WebSocketClient.addMessageListener((msg: {event: string; data?: unknown}) => {
-        if (msg.event !== DEPARTMENTS_CHANGED) {
-            return;
-        }
-        refreshTeamDepartments((msg.data as {team_id?: string} | undefined)?.team_id ?? '');
-    });
 }
 
 /** Drops the team's cached departments and reloads every open view of them; resolves once reloaded. */
@@ -69,7 +52,6 @@ export function useLoadedTeamDepartments(teamId: string): Department[] | undefin
         const refresh = () => {
             load(teamId).then((d) => live && setDepartments(d), () => {});
         };
-        listen();
         if (!subscribers.has(teamId)) {
             subscribers.set(teamId, new Set());
         }

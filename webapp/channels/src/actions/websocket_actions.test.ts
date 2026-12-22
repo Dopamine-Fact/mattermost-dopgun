@@ -8,6 +8,7 @@ import type {AnyAction} from 'redux';
 import type {WebSocketMessage, WebSocketMessages} from '@mattermost/client';
 import {WebSocketEvents} from '@mattermost/client';
 import type {ChannelType} from '@mattermost/types/channels';
+import {DEPARTMENTS_CHANGED} from '@mattermost/types/custom_roles';
 import type {Post} from '@mattermost/types/posts';
 import type {DeepPartial} from '@mattermost/types/utilities';
 
@@ -35,6 +36,7 @@ import realConfigureStore from 'store';
 import store from 'stores/redux_store';
 
 import {invalidateAccessControlAttributesCache} from 'components/common/hooks/useAccessControlAttributes';
+import {refreshTeamDepartments} from 'components/profile_popover/use_custom_roles';
 
 import mergeObjects from 'packages/mattermost-redux/test/merge_objects';
 import {defaultIntl} from 'tests/helpers/intl-test-helper';
@@ -73,6 +75,11 @@ import {
     handleCustomAttributesDeleted,
     handleJobUpdated,
 } from './websocket_actions';
+
+jest.mock('components/profile_popover/use_custom_roles', () => ({
+    ...jest.requireActual('components/profile_popover/use_custom_roles'),
+    refreshTeamDepartments: jest.fn(),
+}));
 
 jest.mock('mattermost-redux/actions/posts', () => ({
     ...jest.requireActual('mattermost-redux/actions/posts'),
@@ -285,6 +292,13 @@ function wsMessage<T extends WebSocketMessage>(msg: DeepPartial<T>): T {
 }
 
 describe('handleEvent', () => {
+    test('refreshes the affected team when departments change', () => {
+        handleEvent(wsMessage<WebSocketMessages.DepartmentsChanged>({event: DEPARTMENTS_CHANGED, data: {team_id: 'team1'}}));
+
+        expect(refreshTeamDepartments).toHaveBeenCalledTimes(1);
+        expect(refreshTeamDepartments).toHaveBeenCalledWith('team1');
+    });
+
     test('should dispatch channel updated event properly', () => {
         const msg = wsMessage<WebSocketMessages.ChannelUpdated>({event: WebSocketEvents.ChannelUpdated});
 

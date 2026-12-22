@@ -11,6 +11,7 @@ import {WebSocketEvents} from '@mattermost/client';
 import {AlertCircleOutlineIcon, InformationOutlineIcon} from '@mattermost/compass-icons/components';
 import type {ChannelBookmarkWithFileInfo, UpdateChannelBookmarkResponse} from '@mattermost/types/channel_bookmarks';
 import type {Channel, ChannelJoinRequest, ChannelMembership} from '@mattermost/types/channels';
+import {DEPARTMENTS_CHANGED} from '@mattermost/types/custom_roles';
 import type {Draft} from '@mattermost/types/drafts';
 import type {Emoji} from '@mattermost/types/emojis';
 import {FileDownloadTypes} from '@mattermost/types/files';
@@ -179,6 +180,7 @@ import {notifyAttributeFieldChanged} from 'components/admin_console/global_attri
 import {EntityType, invalidateAccessControlAttributesCache} from 'components/common/hooks/useAccessControlAttributes';
 import DialogRouter from 'components/dialog_router';
 import InfoToast from 'components/info_toast/info_toast';
+import {refreshTeamDepartments} from 'components/profile_popover/use_custom_roles';
 import {clearGraphOptionNamesForField, commitGraphOptionNames} from 'components/property_fields/graph/use_graph_option_names';
 import RemovedFromChannelModal from 'components/removed_from_channel_modal';
 
@@ -517,6 +519,10 @@ export function handleEvent(msg: WebSocketMessage) {
 
     case WebSocketEvents.ChannelSchemeUpdated:
         handleChannelSchemeUpdatedEvent(msg);
+        break;
+
+    case DEPARTMENTS_CHANGED:
+        refreshTeamDepartments(msg.data.team_id);
         break;
 
     case WebSocketEvents.MemberRoleUpdated:

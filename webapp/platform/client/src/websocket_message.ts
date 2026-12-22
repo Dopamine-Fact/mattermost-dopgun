@@ -69,6 +69,7 @@ export type WebSocketMessage = (
     Messages.UserAddedToTeam |
     Messages.UserRemovedFromTeam |
     Messages.TeamMemberRoleUpdated |
+    Messages.DepartmentsChanged |
 
     Messages.NewUser |
     Messages.UserUpdated |

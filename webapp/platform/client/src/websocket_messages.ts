@@ -6,6 +6,7 @@ import type {ChannelCategory} from '@mattermost/types/channel_categories';
 import type {Channel, ChannelJoinRequest, ChannelMembership, ChannelType} from '@mattermost/types/channels';
 import type {Subscription} from '@mattermost/types/cloud';
 import type {ClientConfig, ClientLicense} from '@mattermost/types/config';
+import type {DEPARTMENTS_CHANGED} from '@mattermost/types/custom_roles';
 import type {Draft} from '@mattermost/types/drafts';
 import type {CustomEmoji} from '@mattermost/types/emojis';
 import type {Group, GroupMember as GroupMemberType} from '@mattermost/types/groups';
@@ -377,6 +378,10 @@ export type UserRemovedFromTeam = BaseWebSocketMessage<WebSocketEvents.LeaveTeam
 
 export type UpdateTeamScheme = BaseWebSocketMessage<WebSocketEvents.UpdateTeamScheme, {
     team: JsonEncodedValue<Team>;
+}>;
+
+export type DepartmentsChanged = BaseWebSocketMessage<typeof DEPARTMENTS_CHANGED, {
+    team_id: string;
 }>;
 
 export type TeamMemberRoleUpdated = BaseWebSocketMessage<WebSocketEvents.MemberRoleUpdated, {
