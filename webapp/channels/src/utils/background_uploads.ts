@@ -149,6 +149,17 @@ function saveLink(href: string, name: string) {
     a.remove();
 }
 
+// The desktop app cancels the first download, shows its save dialog, then fetches the same URL again,
+// so the URL must still work after the user has picked a folder.
+// shortcut: a save dialog left open longer than this still fails; the page is not told when it closes.
+const BLOB_URL_LIFETIME_MS = 10 * 60 * 1000;
+
+export function saveBlob(blob: Blob, name: string) {
+    const href = URL.createObjectURL(blob);
+    saveLink(href, name);
+    setTimeout(() => URL.revokeObjectURL(href), BLOB_URL_LIFETIME_MS);
+}
+
 function removeDownload(id: string) {
     if (!state.downloads[id]) {
         return;
@@ -193,9 +204,7 @@ export function startDownload(url: string, name: string, fileSize = 0) {
             saveLink(url, name);
             return;
         }
-        const href = URL.createObjectURL(xhr.response);
-        saveLink(href, name);
-        setTimeout(() => URL.revokeObjectURL(href), 1000);
+        saveBlob(xhr.response, name);
     };
 
     // A blocked request (a CORS-refused redirect to S3, for example) falls back to the browser's own download

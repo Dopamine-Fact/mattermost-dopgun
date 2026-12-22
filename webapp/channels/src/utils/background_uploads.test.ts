@@ -70,7 +70,10 @@ describe('background downloads', () => {
         expect(getState().downloads).toEqual({});
         expect(clicked).toEqual([{href: 'blob:file', download: 'report.pdf'}]);
 
-        act(() => jest.advanceTimersByTime(1000));
+        // The desktop app fetches the URL again once its save dialog closes, so it has to outlive the dialog
+        act(() => jest.advanceTimersByTime(5 * 60 * 1000));
+        expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+        act(() => jest.advanceTimersByTime(5 * 60 * 1000));
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:file');
         expect(jest.getTimerCount()).toBe(0);
     });

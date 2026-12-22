@@ -433,7 +433,9 @@ describe('MediaGallery', () => {
             await waitFor(() => expect(button).toBeEnabled());
             expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
             expect(downloadedAs).toEqual(['Town-Square-2026-09-29.zip']);
-            expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:archive');
+
+            // Still needed: the desktop app fetches it after its save dialog closes
+            expect(URL.revokeObjectURL).not.toHaveBeenCalled();
         });
 
         it('shows the server error inline, then clears it on a successful retry', async () => {

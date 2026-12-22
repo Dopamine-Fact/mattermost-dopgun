@@ -15,6 +15,7 @@ import {getPost} from 'mattermost-redux/selectors/entities/posts';
 
 import LoadingSpinner from 'components/widgets/loading/loading_spinner';
 
+import {saveBlob} from 'utils/background_uploads';
 import {FileTypes} from 'utils/constants';
 import {isUnpreviewableVideo} from 'utils/file_utils';
 import {getFileType} from 'utils/utils';
@@ -99,18 +100,7 @@ const MediaGallery = ({fileInfos, postId, compactDisplay, isEmbedVisible = true,
         try {
             const files = tiles.map((tile) => tile.file);
             const blob = await buildFileArchive(files, {signal: controller.signal, onProgress: setFilesDownloaded});
-            const url = URL.createObjectURL(blob);
-            try {
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = archiveFilename(channelDisplayName, postCreateAt ?? files[0].create_at);
-                link.rel = 'noopener noreferrer';
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-            } finally {
-                URL.revokeObjectURL(url);
-            }
+            saveBlob(blob, archiveFilename(channelDisplayName, postCreateAt ?? files[0].create_at));
         } catch (err) {
             if (controller.signal.aborted) {
                 return;

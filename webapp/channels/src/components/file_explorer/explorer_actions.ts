@@ -6,6 +6,8 @@ import {useSyncExternalStore} from 'react';
 import {Client4} from 'mattermost-redux/client';
 import {getFileDownloadUrl} from 'mattermost-redux/utils/file_utils';
 
+import {saveBlob} from 'utils/background_uploads';
+
 import type {ExplorerEntry} from './use_explorer_data';
 
 export type ExplorerClipboard = {mode: 'cut' | 'copy'; channelId: string; itemIds: string[]; chatFileIds: string[]};
@@ -54,10 +56,10 @@ export async function paste(targetChannelId: string, targetParentId: string) {
     await Client4.copyDriveItems(c.channelId, c.itemIds, c.chatFileIds, targetChannelId, targetParentId);
 }
 
-function clickLink(href: string, filename = '') {
+function clickLink(href: string) {
     const a = document.createElement('a');
     a.href = href;
-    a.download = filename;
+    a.download = '';
     a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
@@ -92,10 +94,7 @@ export async function download(channelId: string, entries: ExplorerEntry[]) {
     if (!itemIds.length) {
         return;
     }
-    const blob = await Client4.downloadDriveZip(channelId, itemIds);
-    const url = URL.createObjectURL(blob);
-    clickLink(url, 'files.zip');
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(await Client4.downloadDriveZip(channelId, itemIds), 'files.zip');
 }
 
 /** "New folder", then "New folder (2)", "New folder (3)"… skipping names already taken (case-insensitive). */
