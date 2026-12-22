@@ -55,9 +55,9 @@ export default function SessionAttributesPage(props: Props) {
 
         const load = async () => {
             try {
-                await dispatch(fetchPropertyFields(SESSION_ATTRIBUTES_GROUP_ID, SESSION_ATTRIBUTES_OBJECT_TYPE, {targetType: SESSION_ATTRIBUTES_TARGET_TYPE}));
+                const {error} = await dispatch(fetchPropertyFields(SESSION_ATTRIBUTES_GROUP_ID, SESSION_ATTRIBUTES_OBJECT_TYPE, {targetType: SESSION_ATTRIBUTES_TARGET_TYPE}));
                 if (active) {
-                    setLoadError(false);
+                    setLoadError(Boolean(error));
                 }
             } catch {
                 // Surface an error state instead of a misleading empty state.

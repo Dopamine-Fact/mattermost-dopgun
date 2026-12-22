@@ -3,6 +3,7 @@
 
 import type {PropertyField, PropertyFieldsScope, PropertyValue} from '@mattermost/types/properties';
 
+import {logError} from 'mattermost-redux/actions/errors';
 import {forceLogoutIfNecessary} from 'mattermost-redux/actions/helpers';
 import {Client4} from 'mattermost-redux/client';
 import {getPropertyGroupByName} from 'mattermost-redux/selectors/entities/properties';
@@ -59,8 +60,15 @@ export function fetchPropertyFields(
         let cursorCreateAt: number | undefined;
 
         while (fetched < maxItems) {
-            // eslint-disable-next-line no-await-in-loop
-            const page = await Client4.getPropertyFields(groupName, objectType, {...scope, cursorId, cursorCreateAt});
+            let page: PropertyField[];
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                page = await Client4.getPropertyFields(groupName, objectType, {...scope, cursorId, cursorCreateAt});
+            } catch (error) {
+                forceLogoutIfNecessary(error, dispatch, getState);
+                dispatch(logError(error));
+                return {error};
+            }
             fields = fields.concat(page);
 
             if (page.length === 0) {

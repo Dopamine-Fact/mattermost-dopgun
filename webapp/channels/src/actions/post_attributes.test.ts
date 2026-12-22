@@ -13,6 +13,7 @@ describe('actions/post_attributes', () => {
     function stateWithFlag(enabled: boolean) {
         return {
             entities: {
+                users: {currentUserId: 'user_id'},
                 general: {
                     config: {FeatureFlagPostAttributes: enabled ? 'true' : 'false'},
                 },
@@ -51,6 +52,13 @@ describe('actions/post_attributes', () => {
 
         expect(result).toEqual({data: false});
         expect(getPropertyFields).not.toHaveBeenCalled();
+    });
+
+    test('reports that fields were not loaded when the request is throttled', async () => {
+        const store = mockStore(stateWithFlag(true));
+        getPropertyFields.mockRejectedValueOnce({status_code: 429, message: 'limit exceeded'});
+
+        expect(await store.dispatch(loadPostAttributeFields(channelId))).toEqual({data: false});
     });
 
     test('fetches the channel scope hierarchically', async () => {

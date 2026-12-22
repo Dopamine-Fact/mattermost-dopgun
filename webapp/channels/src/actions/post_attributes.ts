@@ -17,16 +17,11 @@ export function loadPostAttributeFields(channelId?: string): ActionFuncAsync<boo
             return {data: false};
         }
 
-        try {
-            await dispatch(fetchPropertyFields(
-                POST_ATTRIBUTES_PROPERTY_GROUP_NAME,
-                POST_ATTRIBUTES_PROPERTY_OBJECT_TYPE,
-                {channelId},
-            ));
-        } catch {
-            return {data: false};
-        }
-
-        return {data: true};
+        const {error} = await dispatch(fetchPropertyFields(
+            POST_ATTRIBUTES_PROPERTY_GROUP_NAME,
+            POST_ATTRIBUTES_PROPERTY_OBJECT_TYPE,
+            {channelId},
+        ));
+        return {data: !error};
     };
 }

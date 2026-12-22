@@ -103,6 +103,20 @@ describe('Actions.fetchPropertyFields', () => {
         expect(state.entities.properties.groups.byId[GROUP_UUID]).toEqual({id: GROUP_UUID, name: GROUP});
     });
 
+    it('returns a rate limit error without replacing the cached fields with a partial page', async () => {
+        const store = configureStore();
+        const cached = makeField('cached', {});
+        getPropertyFields.mockResolvedValueOnce([cached]).mockResolvedValueOnce([]);
+        await store.dispatch(fetchPropertyFields(GROUP, OBJECT_TYPE, {targetType: TARGET_TYPE}));
+
+        const error = {status_code: 429, message: 'limit exceeded'};
+        getPropertyFields.mockResolvedValueOnce([makeField('partial', {})]).mockRejectedValueOnce(error);
+        const result = await store.dispatch(fetchPropertyFields(GROUP, OBJECT_TYPE, {targetType: TARGET_TYPE}));
+
+        expect(result).toEqual({error});
+        expect(store.getState().entities.properties.fields.byId).toEqual({cached});
+    });
+
     it('does not dispatch a group mapping when no fields are returned', async () => {
         const store = configureStore();
         getPropertyFields.mockResolvedValue([]);
