@@ -62,6 +62,10 @@ services:
       MM_LOGSETTINGS_FILELOCATION: ./logs
       # Server-to-server only: mobile devices never call the push proxy, so it needs no public domain.
       MM_EMAILSETTINGS_PUSHNOTIFICATIONSERVER: http://push-proxy:8066
+      # Behind Coolify's proxy every request comes from the proxy's address, so without this
+      # the rate limiter puts all users in one 10 req/s bucket and image previews get 429.
+      MM_SERVICESETTINGS_TRUSTEDPROXYIPHEADER: X-Real-IP
+      MM_RATELIMITSETTINGS_VARYBYUSER: "true"
     volumes:
       - /mnt/data/mattermost/config:/mattermost/config
       - /mnt/data/mattermost/data:/mattermost/data
