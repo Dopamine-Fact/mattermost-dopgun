@@ -14,7 +14,10 @@ RUN --mount=type=cache,target=/root/.npm \
 FROM golang:1.26.10-bookworm AS server
 ARG TARGETARCH
 # The Makefile reads the hash from git, but .git is not in the build context.
-ARG BUILD_HASH=unknown
+# Without a build arg, hash the webapp's content-hashed file names: the hash then changes
+# exactly when the webapp's chunks do, so open tabs see the "new version" bar after a deploy
+# instead of requesting chunks the new image no longer has.
+ARG BUILD_HASH
 WORKDIR /src
 COPY NOTICE.txt README.md ./
 COPY server/ server/
@@ -25,7 +28,7 @@ RUN --mount=type=cache,target=/root/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     mkdir -p bin \
  && make build-linux-${TARGETARCH} package-linux-${TARGETARCH} \
-      BUILD_HASH=${BUILD_HASH} PLUGIN_PACKAGES= \
+      BUILD_HASH="${BUILD_HASH:-$(ls ../webapp/channels/dist | sort | sha1sum | cut -c1-40)}" PLUGIN_PACKAGES= \
  && mkdir /out \
  && tar -xzf dist/mattermost-*-linux-${TARGETARCH}.tar.gz -C /out
 
