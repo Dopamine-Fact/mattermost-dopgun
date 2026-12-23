@@ -36,8 +36,6 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
         user,
         updateSection: jest.fn(),
         activeSection: '',
-        closeModal: jest.fn(),
-        collapseModal: jest.fn(),
         actions: {
             savePreferences: jest.fn(),
             updateUserActive: jest.fn().mockResolvedValue({data: true}),
@@ -57,7 +55,7 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
     test('should have called handleSubmit', async () => {
         const updateSection = jest.fn();
 
-        const props = {...requiredProps, updateSection, activeSection: 'formatting'};
+        const props = {...requiredProps, updateSection, activeSection: 'advancedCtrlSend'};
         renderWithContext(<AdvancedSettingsDisplay {...props}/>);
 
         await userEvent.click(screen.getByTestId('saveSetting'));
@@ -66,7 +64,7 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
 
     test('should have called updateSection', async () => {
         const updateSection = jest.fn();
-        const props = {...requiredProps, updateSection, activeSection: 'formatting'};
+        const props = {...requiredProps, updateSection, activeSection: 'advancedCtrlSend'};
         renderWithContext(<AdvancedSettingsDisplay {...props}/>);
 
         // Click Save → handleSubmit → handleUpdateSection('') → updateSection('')
@@ -147,39 +145,33 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
         expect(screen.getByText('Send Messages on CTRL+ENTER')).toBeInTheDocument();
     });
 
-    describe('dividers around the Performance Debugging section', () => {
-        const getSettingRow = (title: string) => screen.getByRole('heading', {name: title}).closest('[data-testid="section-min"]')!;
-        const isDivider = (element: Element | null) => element?.classList.contains('divider-light') ?? false;
+    test.each([
+        ['Enable Post Formatting', 'formatting'],
+        ['Allow message drafts to sync with the server', 'sync_drafts'],
+    ])('saves "%s" as soon as it is switched', async (title, name) => {
+        const savePreferences = jest.fn();
+        renderWithContext(
+            <AdvancedSettingsDisplay
+                {...requiredProps}
+                actions={{...requiredProps.actions, savePreferences}}
+            />,
+        );
 
+        await userEvent.click(screen.getByRole('switch', {name: title}));
+        expect(savePreferences).toHaveBeenCalledWith('user_id', [{user_id: 'user_id', category: 'advanced_settings', name, value: 'false'}]);
+    });
+
+    test('shows Performance Debugging only when the server enables it', () => {
         const renderWithPerformanceDebugging = (enabled: boolean) => renderWithContext(
             <AdvancedSettingsDisplay {...requiredProps}/>,
             {entities: {general: {config: {EnableClientPerformanceDebugging: enabled.toString()}}}},
         );
 
-        test('should separate Performance Debugging from its neighbours with exactly one divider each when enabled', () => {
-            renderWithPerformanceDebugging(true);
+        const {unmount} = renderWithPerformanceDebugging(true);
+        expect(screen.getByRole('heading', {name: 'Performance Debugging'})).toBeInTheDocument();
+        unmount();
 
-            const joinLeaveRow = getSettingRow('Enable Join/Leave Messages');
-            const performanceDebuggingRow = getSettingRow('Performance Debugging');
-            const unreadScrollPositionRow = getSettingRow('Scroll position when viewing an unread channel');
-
-            expect(isDivider(joinLeaveRow.nextElementSibling)).toBe(true);
-            expect(joinLeaveRow.nextElementSibling!.nextElementSibling).toBe(performanceDebuggingRow);
-
-            expect(isDivider(performanceDebuggingRow.nextElementSibling)).toBe(true);
-            expect(performanceDebuggingRow.nextElementSibling!.nextElementSibling).toBe(unreadScrollPositionRow);
-        });
-
-        test('should leave a single divider between Join/Leave and the next setting when disabled', () => {
-            renderWithPerformanceDebugging(false);
-
-            expect(screen.queryByRole('heading', {name: 'Performance Debugging'})).not.toBeInTheDocument();
-
-            const joinLeaveRow = getSettingRow('Enable Join/Leave Messages');
-            const unreadScrollPositionRow = getSettingRow('Scroll position when viewing an unread channel');
-
-            expect(isDivider(joinLeaveRow.nextElementSibling)).toBe(true);
-            expect(joinLeaveRow.nextElementSibling!.nextElementSibling).toBe(unreadScrollPositionRow);
-        });
+        renderWithPerformanceDebugging(false);
+        expect(screen.queryByRole('heading', {name: 'Performance Debugging'})).not.toBeInTheDocument();
     });
 });

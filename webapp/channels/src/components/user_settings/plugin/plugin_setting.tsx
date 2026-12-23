@@ -1,7 +1,7 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {useCallback, useEffect, useMemo, useRef} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 
 import {savePreferences} from 'mattermost-redux/actions/preferences';
@@ -10,6 +10,7 @@ import {getCurrentUserId} from 'mattermost-redux/selectors/entities/users';
 
 import SettingItemMax from 'components/setting_item_max';
 import SettingItemMin from 'components/setting_item_min';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 
 import PluggableErrorBoundary from 'plugins/pluggable/error_boundary';
 import {getPluginPreferenceKey} from 'utils/plugins/preferences';
@@ -36,6 +37,7 @@ const PluginSetting = ({
     const userId = useSelector(getCurrentUserId);
     const preferenceMin = useSelector<GlobalState, string>((state: GlobalState) => getPreference(state, getPluginPreferenceKey(pluginId), section.settings[0].name, section.settings[0].default));
     const toUpdate = useRef<{[name: string]: string}>({});
+    const [changed, setChanged] = useState(false);
 
     const minDescribe = useMemo(() => {
         const setting = section.settings[0];
@@ -48,6 +50,7 @@ const PluginSetting = ({
 
     const onSettingChanged = useCallback((name: string, value: string) => {
         toUpdate.current[name] = value;
+        setChanged(true);
     }, []);
 
     const updateSetting = useCallback(async () => {
@@ -75,6 +78,7 @@ const PluginSetting = ({
     useEffect(() => {
         if (activeSection !== section.title) {
             toUpdate.current = {};
+            setChanged(false);
         }
     }, [activeSection, section.title]);
 
@@ -112,6 +116,7 @@ const PluginSetting = ({
                 title={section.title}
                 inputs={inputs}
                 submit={updateSetting}
+                submitExtra={<UnsavedChanges when={changed}/>}
                 updateSection={updateSection}
             />
         );

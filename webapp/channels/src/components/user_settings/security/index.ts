@@ -22,9 +22,7 @@ type Props = {
     user: UserProfile;
     activeSection?: string;
     updateSection: (section: string) => void;
-    closeModal: () => void;
-    collapseModal: () => void;
-    setRequireConfirm: () => void;
+    setRequireConfirm: (requireConfirm?: boolean) => void;
 };
 
 function mapStateToProps(state: GlobalState, ownProps: Props) {

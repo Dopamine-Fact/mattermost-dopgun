@@ -89,13 +89,12 @@ test(
         // * Verify aria snapshot of Sidebar settings tab
         await expect(settingsModal.sidebarSettings.container).toMatchAriaSnapshot(`
           - tabpanel "sidebar":
-            - heading "Sidebar Settings" [level=3]
-            - heading "Group unread channels separately" [level=4]
-            - button "Group unread channels separately Edit": Edit
-            - text: "Off"
+            - heading "Sidebar" [level=2]
+            - switch "Group unread channels separately"
             - heading "Number of direct messages to show" [level=4]
             - button "Number of direct messages to show Edit": Edit
             - text: "40"
+            - switch "Show direct messages in a right panel"
         `);
 
         // * Analyze the Sidebar settings panel for accessibility issues
@@ -103,54 +102,6 @@ test(
             .builder(page, {disableColorContrast: true})
             .include(settingsModal.sidebarSettings.id)
             .analyze();
-
-        // * Should have no violation
-        expect(accessibilityScanResults.violations).toHaveLength(0);
-    },
-);
-
-/**
- * @objective Verify the Group unread channels separately section passes accessibility scan when expanded
- */
-test(
-    'accessibility scan and aria-snapshot of Group unread channels separately section',
-    {tag: ['@accessibility', '@settings', '@sidebar_settings', '@snapshots']},
-    async ({pw, axe}) => {
-        // # Create and sign in a new user
-        const {user} = await pw.initSetup();
-
-        // # Log in a user in new browser context
-        const {page, channelsPage} = await pw.testBrowser.login(user);
-        const globalHeader = channelsPage.globalHeader;
-        const settingsModal = channelsPage.settingsModal;
-
-        // # Visit a default channel page
-        await channelsPage.goto();
-        await channelsPage.toBeVisible();
-
-        // # Set focus to Settings button and press Enter
-        await globalHeader.settingsButton.focus();
-        await page.keyboard.press('Enter');
-
-        // * Settings modal should be visible
-        await expect(settingsModal.container).toBeVisible();
-
-        // # Open Sidebar tab
-        await settingsModal.openSidebarTab();
-
-        const sidebarSettings = settingsModal.sidebarSettings;
-
-        // # Click Edit on Group unread channels separately section
-        await sidebarSettings.groupUnreadEditButton.click();
-
-        // * Verify aria snapshot of Group unread channels separately section when expanded
-        await sidebarSettings.expandedSection.waitFor();
-        await expect(sidebarSettings.expandedSection).toMatchAriaSnapshot({
-            name: 'group_unread_channels_section.yml',
-        });
-
-        // # Analyze the expanded section for accessibility issues
-        const accessibilityScanResults = await axe.builder(page).include(sidebarSettings.expandedSectionId).analyze();
 
         // * Should have no violation
         expect(accessibilityScanResults.violations).toHaveLength(0);

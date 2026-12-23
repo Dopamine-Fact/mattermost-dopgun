@@ -9,9 +9,6 @@ export type ProfileSection = 'name' | 'username' | 'picture' | 'email';
 export default class ProfileModal {
     readonly container: Locator;
 
-    readonly profileSettingsButton;
-    readonly securityButton;
-
     readonly profileSettingsTab;
     readonly securityTab;
 
@@ -37,11 +34,9 @@ export default class ProfileModal {
     constructor(container: Locator) {
         this.container = container;
 
-        this.profileSettingsButton = container.locator('#profileButton');
-        this.securityButton = container.locator('#securityButton');
-
-        this.profileSettingsTab = new ProfileSettingsTab(container.getByRole('tabpanel', {name: 'Profile Settings'}));
-        this.securityTab = new SecurityTab(container.getByRole('tabpanel', {name: 'Security'}));
+        // Both are sections of one panel, always present together.
+        this.profileSettingsTab = new ProfileSettingsTab(container.getByRole('region', {name: 'Profile details'}));
+        this.securityTab = new SecurityTab(container.getByRole('region', {name: 'Security'}));
 
         this.closeButton = container.getByRole('button', {name: 'Close'});
         this.saveButton = container.getByRole('button', {name: 'Save'});
@@ -75,19 +70,8 @@ export default class ProfileModal {
         await expect(this.container).toBeVisible();
     }
 
-    async openProfileSettingsTab() {
-        await expect(this.profileSettingsButton).toBeVisible();
-        await this.profileSettingsButton.click();
-
-        await this.profileSettingsTab.toBeVisible();
-
-        return this.profileSettingsTab;
-    }
-
     async openSecurityTab() {
-        await expect(this.securityButton).toBeVisible();
-        await this.securityButton.click();
-
+        await this.securityTab.container.scrollIntoViewIfNeeded();
         await this.securityTab.toBeVisible();
 
         return this.securityTab;
@@ -133,7 +117,7 @@ export default class ProfileModal {
     }
 
     /**
-     * Opens the "Profile Picture" section, uploads `filePath` directly to the file input
+     * Opens the picture editor on the identity card, uploads `filePath` directly to the file input
      * (a real <input type="file">, no OS file-chooser dialog involved), and saves.
      */
     async uploadProfilePhoto(filePath: string) {

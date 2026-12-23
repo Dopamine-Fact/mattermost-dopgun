@@ -29,8 +29,6 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
 
     const requiredProps = {
         user: user as UserProfile,
-        closeModal: jest.fn(),
-        collapseModal: jest.fn(),
         setRequireConfirm: jest.fn(),
         updateSection: jest.fn(),
         authorizedApps: jest.fn(),

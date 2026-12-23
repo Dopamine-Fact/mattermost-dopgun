@@ -15,6 +15,7 @@ import {getEmailInterval} from 'mattermost-redux/utils/notify_props';
 import SettingItemMax from 'components/setting_item_max';
 import SettingItemMin from 'components/setting_item_min';
 import type SettingItemMinComponent from 'components/setting_item_min';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 
 import {Preferences, NotificationLevels} from 'utils/constants';
 import {a11yFocus} from 'utils/utils';
@@ -25,7 +26,7 @@ type Props = {
     active: boolean;
     updateSection: (section: string) => void;
     onSubmit: () => void;
-    onCancel: () => void;
+    unsaved?: boolean;
     saving?: boolean;
     error?: string;
     setParentState: (key: string, value: any) => void;
@@ -50,6 +51,7 @@ type State = {
     enableEmailBatching: boolean;
     sendEmailNotifications: boolean;
     newInterval: number;
+    savedInterval: number;
 };
 
 export default class EmailNotificationSetting extends React.PureComponent<Props, State> {
@@ -73,6 +75,7 @@ export default class EmailNotificationSetting extends React.PureComponent<Props,
             enableEmailBatching,
             sendEmailNotifications,
             newInterval: getEmailInterval(enableEmail && sendEmailNotifications, enableEmailBatching, emailInterval),
+            savedInterval: getEmailInterval(enableEmail && sendEmailNotifications, enableEmailBatching, emailInterval),
         };
 
         this.editButtonRef = React.createRef();
@@ -96,6 +99,7 @@ export default class EmailNotificationSetting extends React.PureComponent<Props,
                 enableEmailBatching,
                 sendEmailNotifications,
                 newInterval: getEmailInterval(enableEmail && sendEmailNotifications, enableEmailBatching, emailInterval),
+                savedInterval: getEmailInterval(enableEmail && sendEmailNotifications, enableEmailBatching, emailInterval),
             };
         }
 
@@ -111,6 +115,7 @@ export default class EmailNotificationSetting extends React.PureComponent<Props,
                 enableEmailBatching,
                 sendEmailNotifications,
                 newInterval: getEmailInterval(enableEmail && sendEmailNotifications, enableEmailBatching, emailInterval),
+                savedInterval: getEmailInterval(enableEmail && sendEmailNotifications, enableEmailBatching, emailInterval),
             };
         }
 
@@ -170,7 +175,6 @@ export default class EmailNotificationSetting extends React.PureComponent<Props,
                 enableEmail: this.props.enableEmail,
                 newInterval: this.props.emailInterval,
             });
-            this.props.onCancel();
         }
     };
 
@@ -463,6 +467,7 @@ export default class EmailNotificationSetting extends React.PureComponent<Props,
                 ]}
                 submit={this.handleSubmit}
                 saving={this.props.saving}
+                submitExtra={<UnsavedChanges when={this.props.unsaved || (!this.props.saving && this.state.newInterval !== this.state.savedInterval)}/>}
                 serverError={this.props.error}
                 updateSection={this.handleUpdateSection}
             />

@@ -40,6 +40,11 @@ interface Props {
      * Replacement in place of edit button when the setting (in collapsed mode) is disabled
      */
     collapsedEditButtonWhenDisabled?: ReactNode;
+
+    /**
+     * Replacement for the default "Edit" content of the edit button
+     */
+    editLabel?: ReactNode;
 }
 
 export default class SettingItemMin extends React.PureComponent<Props> {
@@ -82,11 +87,15 @@ export default class SettingItemMin extends React.PureComponent<Props> {
                     aria-labelledby={this.props.section + 'Title ' + this.props.section + 'Edit'}
                     aria-expanded={false}
                 >
-                    <EditIcon/>
-                    <FormattedMessage
-                        id='setting_item_min.edit'
-                        defaultMessage='Edit'
-                    />
+                    {this.props.editLabel || (
+                        <>
+                            <EditIcon/>
+                            <FormattedMessage
+                                id='setting_item_min.edit'
+                                defaultMessage='Edit'
+                            />
+                        </>
+                    )}
                 </button>
             );
         }

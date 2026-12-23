@@ -35,12 +35,6 @@ describe('Profile > Security > View and Log Out of Active Sessions', () => {
 
             // # Go to Profile
             cy.uiOpenProfileModal('Security');
-
-            // * Check that the Security tab is loaded
-            cy.get('#securityButton').should('be.visible');
-
-            // # Click the Security tab
-            cy.get('#securityButton').click();
         });
     });
 

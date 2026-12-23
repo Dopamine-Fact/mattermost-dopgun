@@ -3,6 +3,7 @@
 
 /* eslint-disable max-lines */
 
+import deepEqual from 'fast-deep-equal';
 import React from 'react';
 import type {ChangeEvent, JSX} from 'react';
 import type {WrappedComponentProps} from 'react-intl';
@@ -33,8 +34,7 @@ import EmailNotificationSetting from './email_notification_setting';
 import ManageAutoResponder from './manage_auto_responder/manage_auto_responder';
 import SendTestNotificationNotice from './send_test_notification_notice';
 
-import SettingDesktopHeader from '../headers/setting_desktop_header';
-import SettingMobileHeader from '../headers/setting_mobile_header';
+import {SettingToggle, SettingsGroup, TabHeader, UnsavedChanges} from '../settings_panel';
 
 import type {OwnProps, PropsFromRedux} from './index';
 
@@ -49,6 +49,9 @@ type MultiInputValue = {
 export type Props = PropsFromRedux & OwnProps & WrappedComponentProps;
 
 type State = {
+
+    /** The section the drafts below belong to. */
+    section: string;
     enableEmail: UserNotifyProps['email'];
     desktopActivity: UserNotifyProps['desktop'];
     desktopThreads: UserNotifyProps['desktop_threads'];
@@ -68,7 +71,6 @@ type State = {
     customKeysWithHighlightInputValue: string;
     firstNameKey: boolean;
     channelKey: boolean;
-    channelMentionAutoFollow: boolean;
     autoResponderActive: boolean;
     autoResponderMessage: UserNotifyProps['auto_responder_message'];
     notifyCommentsLevel: UserNotifyProps['comments'];
@@ -151,7 +153,6 @@ function getDefaultStateFromProps(props: Props): State {
     let usernameKey = false;
     let firstNameKey = false;
     let channelKey = false;
-    let channelMentionAutoFollow = true;
     let isCustomKeysWithNotificationInputChecked = false;
     const customKeysWithNotification: MultiInputValue[] = [];
     const customKeysWithHighlight: MultiInputValue[] = [];
@@ -188,10 +189,10 @@ function getDefaultStateFromProps(props: Props): State {
 
         firstNameKey = props.user.notify_props?.first_name === 'true';
         channelKey = props.user.notify_props?.channel === 'true';
-        channelMentionAutoFollow = props.user.notify_props?.channel_mention_auto_follow_threads !== 'false';
     }
 
     return {
+        section: props.activeSection,
         desktopActivity: desktop,
         desktopThreads,
         pushThreads,
@@ -211,7 +212,6 @@ function getDefaultStateFromProps(props: Props): State {
         customKeysWithHighlightInputValue: '',
         firstNameKey,
         channelKey,
-        channelMentionAutoFollow,
         autoResponderActive,
         autoResponderMessage,
         notifyCommentsLevel: comments,
@@ -244,6 +244,15 @@ class NotificationsTab extends React.PureComponent<Props, State> {
         this.state = getDefaultStateFromProps(props);
     }
 
+    // Every section starts from the saved values. This follows the prop because the modal may keep a section with unsaved changes open.
+    static getDerivedStateFromProps(props: Props, state: State) {
+        return props.activeSection === state.section ? null : getDefaultStateFromProps(props);
+    }
+
+    hasUnsavedChanges = () => {
+        return !this.state.isSaving && !deepEqual({...this.state, serverError: ''}, getDefaultStateFromProps(this.props));
+    };
+
     handleSubmit = async () => {
         const data: UserNotifyProps = {...this.props.user.notify_props};
         data.email = this.state.enableEmail;
@@ -260,7 +269,6 @@ class NotificationsTab extends React.PureComponent<Props, State> {
         data.auto_responder_message = this.state.autoResponderMessage;
         data.first_name = this.state.firstNameKey ? 'true' : 'false';
         data.channel = this.state.channelKey ? 'true' : 'false';
-        data.channel_mention_auto_follow_threads = this.state.channelMentionAutoFollow ? 'true' : 'false';
 
         if (this.state.desktopAndMobileSettingsDifferent) {
             data.push = this.state.pushActivity;
@@ -315,7 +323,6 @@ class NotificationsTab extends React.PureComponent<Props, State> {
 
         if (updatedUser) {
             this.handleUpdateSection('');
-            this.setState(getDefaultStateFromProps(this.props));
         } else if (error) {
             this.setState({serverError: error.message, isSaving: false});
         } else {
@@ -323,19 +330,16 @@ class NotificationsTab extends React.PureComponent<Props, State> {
         }
     };
 
-    handleCancel = (): void => {
-        this.setState(getDefaultStateFromProps(this.props));
+    handleUpdateSection = (section: string): void => {
+        this.props.updateSection(section);
         stopTryNotificationRing();
     };
 
-    handleUpdateSection = (section: string): void => {
-        if (section) {
-            this.props.updateSection(section);
-        } else {
-            this.props.updateSection('');
-        }
-        this.setState({isSaving: false});
-        this.handleCancel();
+    saveChannelMentionAutoFollow = (checked: boolean) => {
+        const {user} = this.props;
+        const notifyProps: UserNotifyProps = {...user.notify_props, channel_mention_auto_follow_threads: checked ? 'true' : 'false'};
+
+        return this.props.adminMode ? this.props.patchUser({...user, notify_props: notifyProps}) : this.props.updateMe({notify_props: notifyProps});
     };
 
     setStateValue = (key: string, value: string | boolean): void => {
@@ -366,10 +370,6 @@ class NotificationsTab extends React.PureComponent<Props, State> {
     handleChangeForChannelKeyCheckbox = (event: ChangeEvent<HTMLInputElement>) => {
         const {target: {checked}} = event;
         this.setState({channelKey: checked});
-    };
-
-    handleChangeForChannelMentionAutoFollowRadio = (value: boolean) => {
-        this.setState({channelMentionAutoFollow: value});
     };
 
     handleChangeForCustomKeysWithNotificationCheckbox = (event: ChangeEvent<HTMLInputElement>) => {
@@ -500,89 +500,25 @@ class NotificationsTab extends React.PureComponent<Props, State> {
         this.props.closeModal();
     };
 
-    createChannelMentionAutoFollowSection = () => {
-        const serverError = this.state.serverError;
-        const isSectionExpanded = this.props.activeSection === UserSettingsNotificationSections.CHANNEL_MENTION_AUTO_FOLLOW;
-
-        let max = null;
-        if (isSectionExpanded) {
-            max = (
-                <SettingItemMax
-                    title={this.props.intl.formatMessage({id: 'user.settings.notifications.channelMentionAutoFollow.title', defaultMessage: 'Auto-follow threads on channel-wide mentions'})}
-                    inputs={
-                        <fieldset>
-                            <legend className='form-legend hidden-label'>
-                                <FormattedMessage
-                                    id='user.settings.notifications.channelMentionAutoFollow.title'
-                                    defaultMessage='Auto-follow threads on channel-wide mentions'
-                                />
-                            </legend>
-                            <div className='settings-radio-group'>
-                                <Radio
-                                    id='channelMentionAutoFollowOn'
-                                    name='channelMentionAutoFollow'
-                                    checked={this.state.channelMentionAutoFollow}
-                                    onChange={() => this.handleChangeForChannelMentionAutoFollowRadio(true)}
-                                >
-                                    <FormattedMessage
-                                        id='user.settings.notifications.channelMentionAutoFollow.on'
-                                        defaultMessage='On'
-                                    />
-                                </Radio>
-                                <Radio
-                                    id='channelMentionAutoFollowOff'
-                                    name='channelMentionAutoFollow'
-                                    checked={!this.state.channelMentionAutoFollow}
-                                    onChange={() => this.handleChangeForChannelMentionAutoFollowRadio(false)}
-                                >
-                                    <FormattedMessage
-                                        id='user.settings.notifications.channelMentionAutoFollow.off'
-                                        defaultMessage='Off'
-                                    />
-                                </Radio>
-                            </div>
-                        </fieldset>
-                    }
-                    extraInfo={
-                        <span>
-                            <FormattedMessage
-                                id='user.settings.notifications.channelMentionAutoFollow.description'
-                                defaultMessage='When enabled, @channel, @all, and @here mentions auto-follow the thread. Disabling stops the auto-follow. Notifications may still trigger based on your keyword settings.'
-                            />
-                        </span>
-                    }
-                    submit={this.handleSubmit}
-                    saving={this.state.isSaving}
-                    serverError={serverError}
-                    updateSection={this.handleUpdateSection}
+    createChannelMentionAutoFollowSection = () => (
+        <SettingToggle
+            section={UserSettingsNotificationSections.CHANNEL_MENTION_AUTO_FOLLOW}
+            title={
+                <FormattedMessage
+                    id='user.settings.notifications.channelMentionAutoFollow.title'
+                    defaultMessage='Auto-follow threads on channel-wide mentions'
                 />
-            );
-        }
-
-        const describe = this.state.channelMentionAutoFollow ? (
-            <FormattedMessage
-                id='user.settings.notifications.channelMentionAutoFollow.on'
-                defaultMessage='On'
-            />
-        ) : (
-            <FormattedMessage
-                id='user.settings.notifications.channelMentionAutoFollow.off'
-                defaultMessage='Off'
-            />
-        );
-
-        return (
-            <SettingItem
-                title={this.props.intl.formatMessage({id: 'user.settings.notifications.channelMentionAutoFollow.title', defaultMessage: 'Auto-follow threads on channel-wide mentions'})}
-                active={isSectionExpanded}
-                describe={describe}
-                section={UserSettingsNotificationSections.CHANNEL_MENTION_AUTO_FOLLOW}
-                updateSection={this.handleUpdateSection}
-                max={max}
-                areAllSectionsInactive={this.props.activeSection === ''}
-            />
-        );
-    };
+            }
+            description={
+                <FormattedMessage
+                    id='user.settings.notifications.channelMentionAutoFollow.description'
+                    defaultMessage='When enabled, @channel, @all, and @here mentions auto-follow the thread. Disabling stops the auto-follow. Notifications may still trigger based on your keyword settings.'
+                />
+            }
+            checked={this.props.user.notify_props?.channel_mention_auto_follow_threads !== 'false'}
+            onChange={this.saveChannelMentionAutoFollow}
+        />
+    );
 
     createKeywordsWithNotificationSection = () => {
         const serverError = this.state.serverError;
@@ -716,6 +652,7 @@ class NotificationsTab extends React.PureComponent<Props, State> {
                         </fieldset>
                     }
                     submit={this.handleSubmit}
+                    submitExtra={<UnsavedChanges when={this.hasUnsavedChanges()}/>}
                     saving={this.state.isSaving}
                     serverError={serverError}
                     extraInfo={extraInfo}
@@ -805,6 +742,7 @@ class NotificationsTab extends React.PureComponent<Props, State> {
                     title={this.props.intl.formatMessage({id: 'user.settings.notifications.keywordsWithHighlight.title', defaultMessage: 'Keywords that get highlighted (without notifications)'})}
                     inputs={inputs}
                     submit={this.handleSubmit}
+                    submitExtra={<UnsavedChanges when={this.hasUnsavedChanges()}/>}
                     saving={this.state.isSaving}
                     serverError={this.state.serverError}
                     extraInfo={extraInfo}
@@ -956,6 +894,7 @@ class NotificationsTab extends React.PureComponent<Props, State> {
                     extraInfo={extraInfo}
                     inputs={inputs}
                     submit={this.handleSubmit}
+                    submitExtra={<UnsavedChanges when={this.hasUnsavedChanges()}/>}
                     saving={this.state.isSaving}
                     serverError={serverError}
                     updateSection={this.handleUpdateSection}
@@ -1027,18 +966,16 @@ class NotificationsTab extends React.PureComponent<Props, State> {
                 section={UserSettingsNotificationSections.AUTO_RESPONDER}
                 updateSection={this.handleUpdateSection}
                 max={(
-                    <div>
-                        <ManageAutoResponder
-                            autoResponderActive={this.state.autoResponderActive}
-                            autoResponderMessage={this.state.autoResponderMessage || ''}
-                            updateSection={this.handleUpdateSection}
-                            setParentState={this.setStateValue}
-                            submit={this.handleSubmit}
-                            error={this.state.serverError}
-                            saving={this.state.isSaving}
-                        />
-                        <div className='divider-dark'/>
-                    </div>
+                    <ManageAutoResponder
+                        autoResponderActive={this.state.autoResponderActive}
+                        autoResponderMessage={this.state.autoResponderMessage || ''}
+                        updateSection={this.handleUpdateSection}
+                        setParentState={this.setStateValue}
+                        submit={this.handleSubmit}
+                        error={this.state.serverError}
+                        saving={this.state.isSaving}
+                        unsaved={this.hasUnsavedChanges()}
+                    />
                 )}
             />
         );
@@ -1059,28 +996,22 @@ class NotificationsTab extends React.PureComponent<Props, State> {
                 aria-labelledby='notificationsButton'
                 role='tabpanel'
             >
-                <SettingMobileHeader
-                    closeModal={this.props.closeModal}
-                    collapseModal={this.props.collapseModal}
-                    text={
-                        <FormattedMessage
-                            id='user.settings.notifications.title'
-                            defaultMessage='Notification settings'
-                        />
-                    }
-                />
-                <div
-                    className='user-settings'
-                >
-                    <SettingDesktopHeader
+                <div className='user-settings'>
+                    <TabHeader
                         id='notificationSettingsTitle'
-                        text={
+                        title={
                             <FormattedMessage
                                 id='user.settings.notifications.header'
                                 defaultMessage='Notifications'
                             />
                         }
-                        info={
+                        description={
+                            <FormattedMessage
+                                id='user.settings.notifications.description'
+                                defaultMessage='Choose when and how you are notified'
+                            />
+                        }
+                        action={
                             <FormattedMessage
                                 id='user.settings.notifications.learnMore'
                                 defaultMessage='<a>Learn more about notifications</a>'
@@ -1104,87 +1035,95 @@ class NotificationsTab extends React.PureComponent<Props, State> {
                             />
                         }
                     />
-                    <div className='divider-dark first'/>
-                    <DesktopAndMobileNotificationSettings
-                        active={this.props.activeSection === UserSettingsNotificationSections.DESKTOP_AND_MOBILE}
-                        updateSection={this.handleUpdateSection}
-                        onSubmit={this.handleSubmit}
-                        onCancel={this.handleCancel}
-                        saving={this.state.isSaving}
-                        error={this.state.serverError}
-                        setParentState={this.setStateValue}
-                        areAllSectionsInactive={areAllSectionsInactive}
-                        isCollapsedThreadsEnabled={this.props.isCollapsedThreadsEnabled}
-                        desktopActivity={this.state.desktopActivity}
-                        pushActivity={this.state.pushActivity}
-                        sendPushNotifications={this.props.sendPushNotifications}
-                        pushStatus={this.state.pushStatus}
-                        desktopThreads={this.state.desktopThreads}
-                        pushThreads={this.state.pushThreads}
-                        desktopAndMobileSettingsDifferent={this.state.desktopAndMobileSettingsDifferent}
-                    />
-                    <div className='divider-light'/>
-                    <DesktopNotificationSoundsSettings
-                        active={this.props.activeSection === UserSettingsNotificationSections.DESKTOP_NOTIFICATION_SOUND}
-                        updateSection={this.handleUpdateSection}
-                        onSubmit={this.handleSubmit}
-                        onCancel={this.handleCancel}
-                        saving={this.state.isSaving}
-                        error={this.state.serverError}
-                        setParentState={this.setStateValue}
-                        areAllSectionsInactive={areAllSectionsInactive}
-                        desktopSound={this.state.desktopSound}
-                        desktopNotificationSound={this.state.desktopNotificationSound}
-                        isCallsRingingEnabled={this.props.isCallsRingingEnabled}
-                        callsDesktopSound={this.state.callsDesktopSound}
-                        callsNotificationSound={this.state.callsNotificationSound}
-                    />
-                    <div className='divider-light'/>
-                    <EmailNotificationSetting
-                        active={this.props.activeSection === UserSettingsNotificationSections.EMAIL}
-                        updateSection={this.handleUpdateSection}
-                        onSubmit={this.handleSubmit}
-                        onCancel={this.handleCancel}
-                        saving={this.state.isSaving}
-                        error={this.state.serverError}
-                        setParentState={this.setStateValue}
-                        areAllSectionsInactive={areAllSectionsInactive}
-                        isCollapsedThreadsEnabled={this.props.isCollapsedThreadsEnabled}
-                        enableEmail={this.state.enableEmail === 'true'}
-                        onChange={this.handleEmailRadio}
-                        threads={this.state.emailThreads || ''}
-                    />
-                    <div className='divider-light'/>
-                    {channelMentionAutoFollowSection}
-                    <div className='divider-light'/>
-                    {keywordsWithNotificationSection}
-                    {(!this.props.isEnterpriseOrSKUStarterFree && this.props.isEnterpriseReady) && (
-                        <>
-                            <div className='divider-light'/>
-                            {keywordsWithHighlightSection}
-                        </>
-                    )}
-                    <div className='divider-light'/>
-                    {!this.props.isCollapsedThreadsEnabled && (
-                        <>
-                            <div className='divider-light'/>
-                            {commentsSection}
-                        </>
-                    )}
-                    {this.props.enableAutoResponder && (
-                        <>
-                            <div className='divider-light'/>
-                            {autoResponderSection}
-                        </>
-                    )}
+                    <SettingsGroup
+                        id='notificationsDelivery'
+                        icon='icon-bell-outline'
+                        title={
+                            <FormattedMessage
+                                id='user.settings.notifications.delivery.title'
+                                defaultMessage='Delivery'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.notifications.delivery.description'
+                                defaultMessage='Control where notifications reach you'
+                            />
+                        }
+                    >
+                        <DesktopAndMobileNotificationSettings
+                            active={this.props.activeSection === UserSettingsNotificationSections.DESKTOP_AND_MOBILE}
+                            updateSection={this.handleUpdateSection}
+                            onSubmit={this.handleSubmit}
+                            unsaved={this.hasUnsavedChanges()}
+                            saving={this.state.isSaving}
+                            error={this.state.serverError}
+                            setParentState={this.setStateValue}
+                            areAllSectionsInactive={areAllSectionsInactive}
+                            isCollapsedThreadsEnabled={this.props.isCollapsedThreadsEnabled}
+                            desktopActivity={this.state.desktopActivity}
+                            pushActivity={this.state.pushActivity}
+                            sendPushNotifications={this.props.sendPushNotifications}
+                            pushStatus={this.state.pushStatus}
+                            desktopThreads={this.state.desktopThreads}
+                            pushThreads={this.state.pushThreads}
+                            desktopAndMobileSettingsDifferent={this.state.desktopAndMobileSettingsDifferent}
+                        />
+                        <DesktopNotificationSoundsSettings
+                            active={this.props.activeSection === UserSettingsNotificationSections.DESKTOP_NOTIFICATION_SOUND}
+                            updateSection={this.handleUpdateSection}
+                            onSubmit={this.handleSubmit}
+                            unsaved={this.hasUnsavedChanges()}
+                            saving={this.state.isSaving}
+                            error={this.state.serverError}
+                            setParentState={this.setStateValue}
+                            areAllSectionsInactive={areAllSectionsInactive}
+                            desktopSound={this.state.desktopSound}
+                            desktopNotificationSound={this.state.desktopNotificationSound}
+                            isCallsRingingEnabled={this.props.isCallsRingingEnabled}
+                            callsDesktopSound={this.state.callsDesktopSound}
+                            callsNotificationSound={this.state.callsNotificationSound}
+                        />
+                        <EmailNotificationSetting
+                            active={this.props.activeSection === UserSettingsNotificationSections.EMAIL}
+                            updateSection={this.handleUpdateSection}
+                            onSubmit={this.handleSubmit}
+                            unsaved={this.hasUnsavedChanges()}
+                            saving={this.state.isSaving}
+                            error={this.state.serverError}
+                            setParentState={this.setStateValue}
+                            areAllSectionsInactive={areAllSectionsInactive}
+                            isCollapsedThreadsEnabled={this.props.isCollapsedThreadsEnabled}
+                            enableEmail={this.state.enableEmail === 'true'}
+                            onChange={this.handleEmailRadio}
+                            threads={this.state.emailThreads || ''}
+                        />
+                    </SettingsGroup>
+                    <SettingsGroup
+                        id='notificationsMentions'
+                        icon='icon-at'
+                        title={
+                            <FormattedMessage
+                                id='user.settings.notifications.mentions.title'
+                                defaultMessage='Mentions and replies'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.notifications.mentions.description'
+                                defaultMessage='Choose what gets your attention'
+                            />
+                        }
+                    >
+                        {keywordsWithNotificationSection}
+                        {(!this.props.isEnterpriseOrSKUStarterFree && this.props.isEnterpriseReady) && keywordsWithHighlightSection}
+                        {channelMentionAutoFollowSection}
+                        {!this.props.isCollapsedThreadsEnabled && commentsSection}
+                        {this.props.enableAutoResponder && autoResponderSection}
 
-                    {/*  We placed the disabled items in the last */}
-                    {(this.props.isEnterpriseOrSKUStarterFree && this.props.isEnterpriseReady) && (
-                        <>
-                            <div className='divider-light'/>
-                            {keywordsWithHighlightSection}
-                        </>
-                    )}
+                        {/*  We placed the disabled items in the last */}
+                        {(this.props.isEnterpriseOrSKUStarterFree && this.props.isEnterpriseReady) && keywordsWithHighlightSection}
+                    </SettingsGroup>
                     <SendTestNotificationNotice adminMode={this.props.adminMode}/>
                 </div>
             </div>

@@ -21,8 +21,6 @@ describe('components/user_settings/security/UserSettingsSecurityTab - Auth Servi
     const baseProps = {
         user: user as UserProfile,
         activeSection: 'password',
-        closeModal: jest.fn(),
-        collapseModal: jest.fn(),
         setRequireConfirm: jest.fn(),
         updateSection: jest.fn(),
         actions: {

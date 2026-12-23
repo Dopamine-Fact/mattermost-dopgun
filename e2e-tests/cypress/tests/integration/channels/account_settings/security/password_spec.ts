@@ -41,12 +41,6 @@ describe('Profile', () => {
         // # Go to Profile
         cy.uiOpenProfileModal('Security');
 
-        // * Check that the Security tab is loaded
-        cy.get('#securityButton').should('be.visible');
-
-        // # Click the Security tab
-        cy.get('#securityButton').click();
-
         // # Click "Edit" to the right of "Password"
         cy.get('#passwordEdit').should('be.visible').click();
     });

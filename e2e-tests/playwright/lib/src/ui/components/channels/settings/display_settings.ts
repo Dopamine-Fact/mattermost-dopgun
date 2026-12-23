@@ -66,7 +66,7 @@ export default class DisplaySettings {
     constructor(container: Locator) {
         this.container = container;
 
-        this.title = container.getByRole('heading', {name: 'Display Settings', exact: true});
+        this.title = container.getByRole('heading', {name: 'Display', exact: true});
         this.expandedSection = container.locator('section');
 
         // Edit buttons for each setting section - IDs are {section}Edit pattern from webapp

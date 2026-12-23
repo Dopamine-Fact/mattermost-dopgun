@@ -33,8 +33,6 @@ describe('components/user_settings/general/UserSettingsGeneral custom attribute 
         updateSection: jest.fn(),
         updateTab: jest.fn(),
         activeSection: '',
-        closeModal: jest.fn(),
-        collapseModal: jest.fn(),
         isMobileView: false,
         customProfileAttributeFields: [],
         actions: {

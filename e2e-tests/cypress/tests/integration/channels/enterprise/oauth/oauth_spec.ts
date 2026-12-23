@@ -285,7 +285,6 @@ describe('Integrations page', () => {
         // # Go to OAuth apps settings
         cy.uiGetSetStatusButton().click();
         cy.get('#accountSettings').click();
-        cy.get('#securityButton').click();
         cy.get('#appsEdit').click();
 
         // * The app we created should be present

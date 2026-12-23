@@ -23,36 +23,26 @@ export type Props = {
     updateSection: (section?: string) => void;
     updateTab: (notifications: string) => void;
     closeModal: () => void;
-    collapseModal: () => void;
-    setRequireConfirm: () => void;
+    setRequireConfirm: (requireConfirm?: boolean) => void;
     pluginSettings: {[tabName: string]: PluginConfiguration};
     userPreferences?: PreferencesType;
     adminMode?: boolean;
 };
 
 export default function UserSettings(props: Props) {
-    if (props.activeTab === 'profile') {
+    if (props.activeTab === 'profile' || props.activeTab === 'security') {
         return (
-            <div>
+            <div className='user-settings'>
                 <GeneralTab
                     user={props.user}
                     activeSection={props.activeSection}
                     updateSection={props.updateSection}
                     updateTab={props.updateTab}
-                    closeModal={props.closeModal}
-                    collapseModal={props.collapseModal}
                 />
-            </div>
-        );
-    } else if (props.activeTab === 'security') {
-        return (
-            <div>
                 <SecurityTab
                     user={props.user}
                     activeSection={props.activeSection}
                     updateSection={props.updateSection}
-                    closeModal={props.closeModal}
-                    collapseModal={props.collapseModal}
                     setRequireConfirm={props.setRequireConfirm}
                 />
             </div>
@@ -65,7 +55,6 @@ export default function UserSettings(props: Props) {
                     activeSection={props.activeSection}
                     updateSection={props.updateSection}
                     closeModal={props.closeModal}
-                    collapseModal={props.collapseModal}
                     adminMode={props.adminMode}
                     userPreferences={props.userPreferences}
                 />
@@ -78,9 +67,6 @@ export default function UserSettings(props: Props) {
                     user={props.user}
                     activeSection={props.activeSection}
                     updateSection={props.updateSection}
-                    closeModal={props.closeModal}
-                    collapseModal={props.collapseModal}
-                    setRequireConfirm={props.setRequireConfirm}
                     adminMode={props.adminMode}
                     userPreferences={props.userPreferences}
                 />
@@ -92,8 +78,6 @@ export default function UserSettings(props: Props) {
                 <SidebarTab
                     activeSection={props.activeSection}
                     updateSection={props.updateSection}
-                    closeModal={props.closeModal}
-                    collapseModal={props.collapseModal}
                     adminMode={props.adminMode}
                     userId={props.user.id}
                     userPreferences={props.userPreferences}
@@ -106,8 +90,6 @@ export default function UserSettings(props: Props) {
                 <AdvancedTab
                     activeSection={props.activeSection}
                     updateSection={props.updateSection}
-                    closeModal={props.closeModal}
-                    collapseModal={props.collapseModal}
                     adminMode={props.adminMode}
                     user={props.user}
                     userPreferences={props.userPreferences}
@@ -120,8 +102,6 @@ export default function UserSettings(props: Props) {
                 <PluginTab
                     activeSection={props.activeSection}
                     updateSection={props.updateSection}
-                    closeModal={props.closeModal}
-                    collapseModal={props.collapseModal}
                     settings={props.pluginSettings[props.activeTab]}
                 />
             </div>

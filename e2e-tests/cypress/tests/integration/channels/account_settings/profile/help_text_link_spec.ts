@@ -22,7 +22,7 @@ describe('Account Settings', () => {
         cy.uiOpenProfileModal('Profile Settings');
 
         // * Ensure that the Profile tab is loaded
-        cy.get('#generalSettingsTitle').should('be.visible').should('contain', 'Profile');
+        cy.get('#profileSettingsTitle').should('be.visible').should('contain', 'Profile');
 
         // # Click "Edit" to the right of Full Name
         cy.get('#nameEdit').click();
@@ -32,8 +32,8 @@ describe('Account Settings', () => {
             cy.findByText('Notifications').click();
         });
 
-        // * Verify that the modal switched to "Profile" modal
-        cy.findByRole('dialog', {name: 'Profile'}).should('be.visible');
+        // * Verify that the modal switched to "Settings" modal
+        cy.findByRole('dialog', {name: 'Settings'}).should('be.visible');
 
         // * Verify that the view switches to notifications tab
         cy.get('#notificationSettingsTitle').should('be.visible').should('contain', 'Notifications');

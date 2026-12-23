@@ -1,7 +1,7 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {FormattedMessage} from 'react-intl';
 import {useSelector} from 'react-redux';
 
@@ -14,6 +14,7 @@ import {get} from 'mattermost-redux/selectors/entities/preferences';
 
 import SettingItem from 'components/setting_item';
 import SettingItemMax from 'components/setting_item_max';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 
 import {Preferences} from 'utils/constants';
 
@@ -42,10 +43,12 @@ const WysiwygEditorSection: React.FC<Props> = ({active, areAllSectionsInactive, 
         setValue(e.currentTarget.value);
     }, []);
 
-    const handleUpdateSection = useCallback((section: string) => {
-        setValue(wysiwygEditorPref);
-        onUpdateSection(section);
-    }, [onUpdateSection, wysiwygEditorPref]);
+    // Drops the draft once the section is closed, because the modal may keep one with unsaved changes open.
+    useEffect(() => {
+        if (!active) {
+            setValue(wysiwygEditorPref);
+        }
+    }, [active, wysiwygEditorPref]);
 
     const submitPreference = useCallback(() => {
         setIsSaving(true);
@@ -133,7 +136,8 @@ const WysiwygEditorSection: React.FC<Props> = ({active, areAllSectionsInactive, 
                 inputs={[input]}
                 submit={changePreference}
                 saving={isSaving}
-                updateSection={handleUpdateSection}
+                submitExtra={<UnsavedChanges when={!isSaving && value !== wysiwygEditorPref}/>}
+                updateSection={onUpdateSection}
                 disableEnterSubmit={true}
             />
         );
@@ -163,7 +167,7 @@ const WysiwygEditorSection: React.FC<Props> = ({active, areAllSectionsInactive, 
                 )
             }
             section='wysiwygEditor'
-            updateSection={handleUpdateSection}
+            updateSection={onUpdateSection}
             max={null}
         />
     );

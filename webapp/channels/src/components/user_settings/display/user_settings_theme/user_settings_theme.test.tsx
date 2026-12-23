@@ -22,7 +22,6 @@ describe('components/user_settings/display/user_settings_theme/user_settings_the
         currentTeamId: 'teamId',
         selected: false,
         updateSection: jest.fn(),
-        setRequireConfirm: jest.fn(),
         actions: {
             saveTheme: jest.fn().mockResolvedValue({data: true}),
             deleteTeamSpecificThemes: jest.fn().mockResolvedValue({data: true}),
@@ -49,10 +48,8 @@ describe('components/user_settings/display/user_settings_theme/user_settings_the
         await userEvent.click(saveButton);
 
         await waitFor(() => {
-            expect(requiredProps.setRequireConfirm).toHaveBeenCalledWith(false);
+            expect(requiredProps.updateSection).toHaveBeenCalledWith('');
         });
-
-        expect(requiredProps.updateSection).toHaveBeenCalledWith('');
         expect(requiredProps.actions.saveTheme).toHaveBeenCalled();
     });
 

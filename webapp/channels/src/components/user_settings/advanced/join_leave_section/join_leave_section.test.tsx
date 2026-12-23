@@ -14,111 +14,26 @@ import {renderWithContext, screen, userEvent} from 'tests/react_testing_utils';
 import type {GlobalState} from 'types/store';
 
 describe('components/user_settings/advanced/JoinLeaveSection', () => {
-    const defaultProps = {
-        active: false,
-        areAllSectionsInactive: false,
-        userId: 'current_user_id',
-        joinLeave: 'true',
-        onUpdateSection: jest.fn(),
-        renderOnOffLabel: jest.fn((label: string) => <span>{label === 'true' ? 'On' : 'Off'}</span>),
-        actions: {
-            savePreferences: jest.fn(() => {
-                return new Promise<void>((resolve) => {
-                    process.nextTick(() => resolve());
-                });
-            }),
-        },
-    };
-
-    test('should render', () => {
-        const {rerender} = renderWithContext(
-            <JoinLeaveSection {...defaultProps}/>,
-        );
-        expect(screen.queryByTestId('saveSetting')).not.toBeInTheDocument();
-        expect(screen.getByText('Enable Join/Leave Messages')).toBeInTheDocument();
-
-        rerender(
-            <JoinLeaveSection
-                {...defaultProps}
-                active={true}
-            />,
-        );
-        expect(screen.getByTestId('saveSetting')).toBeInTheDocument();
-    });
-
-    test('should match state on handleOnChange', async () => {
+    test('saves as soon as it is switched', async () => {
+        const savePreferences = jest.fn();
         renderWithContext(
             <JoinLeaveSection
-                {...defaultProps}
-                active={true}
+                userId='current_user_id'
+                joinLeave='true'
+                actions={{savePreferences}}
             />,
         );
 
-        const joinLeaveOff = screen.getByRole('radio', {name: /off/i});
-        const joinLeaveOn = screen.getByRole('radio', {name: /on/i});
+        const toggle = screen.getByRole('switch', {name: 'Enable Join/Leave Messages'});
+        expect(toggle).toBeChecked();
+        await userEvent.click(toggle);
 
-        await userEvent.click(joinLeaveOff);
-        expect(joinLeaveOff).toBeChecked();
-
-        await userEvent.click(joinLeaveOn);
-        expect(joinLeaveOn).toBeChecked();
-    });
-
-    test('should call props.actions.savePreferences and props.onUpdateSection on handleSubmit', async () => {
-        const actions = {
-            savePreferences: jest.fn().mockImplementation(() => Promise.resolve({data: true})),
-        };
-        const onUpdateSection = jest.fn();
-        renderWithContext(
-            <JoinLeaveSection
-                {...defaultProps}
-                active={true}
-                actions={actions}
-                onUpdateSection={onUpdateSection}
-            />,
-        );
-
-        const joinLeavePreference = {
+        expect(savePreferences).toHaveBeenCalledWith('current_user_id', [{
             category: 'advanced_settings',
             name: 'join_leave',
             user_id: 'current_user_id',
-            value: 'true',
-        };
-
-        // Click Save with initial joinLeave value 'true'
-        await userEvent.click(screen.getByTestId('saveSetting'));
-        expect(actions.savePreferences).toHaveBeenCalledTimes(1);
-        expect(actions.savePreferences).toHaveBeenCalledWith('current_user_id', [joinLeavePreference]);
-        expect(onUpdateSection).toHaveBeenCalledTimes(1);
-
-        // Change to 'false' and save again
-        await userEvent.click(screen.getByRole('radio', {name: /off/i}));
-        joinLeavePreference.value = 'false';
-        await userEvent.click(screen.getByTestId('saveSetting'));
-        expect(actions.savePreferences).toHaveBeenCalledTimes(2);
-        expect(actions.savePreferences).toHaveBeenCalledWith('current_user_id', [joinLeavePreference]);
-    });
-
-    test('should match state and call props.onUpdateSection on handleUpdateSection', async () => {
-        const onUpdateSection = jest.fn();
-        renderWithContext(
-            <JoinLeaveSection
-                {...defaultProps}
-                active={true}
-                onUpdateSection={onUpdateSection}
-            />,
-        );
-
-        // Change the radio to 'false'
-        await userEvent.click(screen.getByRole('radio', {name: /off/i}));
-        expect(screen.getByRole('radio', {name: /off/i})).toBeChecked();
-
-        // Click Cancel → handleUpdateSection() resets state and calls onUpdateSection
-        await userEvent.click(screen.getByTestId('cancelButton'));
-        expect(onUpdateSection).toHaveBeenCalledTimes(1);
-
-        // After cancel, re-render as active to verify the state was reset
-        // The joinLeave prop is 'true', so after reset the On radio should be checked
+            value: 'false',
+        }]);
     });
 });
 

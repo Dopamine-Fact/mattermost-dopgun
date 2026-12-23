@@ -13,6 +13,7 @@ import type {UserNotifyProps} from '@mattermost/types/users';
 import SettingItemMax from 'components/setting_item_max';
 import SettingItemMin from 'components/setting_item_min';
 import type SettingItemMinComponent from 'components/setting_item_min';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 import {getOptionLabel, type SelectOption} from 'components/widgets/modals/components/react_select_item';
 
 import {UserSettingsNotificationSections} from 'utils/constants';
@@ -34,7 +35,7 @@ export type Props = {
     active: boolean;
     updateSection: (section: string) => void;
     onSubmit: () => void;
-    onCancel: () => void;
+    unsaved?: boolean;
     saving: boolean;
     error: string;
     setParentState: (key: string, value: string | boolean) => void;
@@ -50,7 +51,7 @@ function DesktopNotificationSoundsSettings({
     active,
     updateSection,
     onSubmit,
-    onCancel,
+    unsaved,
     saving,
     error,
     setParentState,
@@ -207,15 +208,9 @@ function DesktopNotificationSoundsSettings({
         handleChangeForIncomingCallSoundSelect,
     ]);
 
-    function handleChangeForMaxSection(section: string) {
+    function handleUpdateSection(section: string) {
         stopTryNotificationRing();
         updateSection(section);
-    }
-
-    function handleChangeForMinSection(section: string) {
-        stopTryNotificationRing();
-        updateSection(section);
-        onCancel();
     }
 
     function handleSubmit() {
@@ -235,8 +230,9 @@ function DesktopNotificationSoundsSettings({
                 inputs={maximizedSettingInputs}
                 submit={handleSubmit}
                 saving={saving}
+                submitExtra={<UnsavedChanges when={unsaved}/>}
                 serverError={error}
-                updateSection={handleChangeForMaxSection}
+                updateSection={handleUpdateSection}
             />
         );
     }
@@ -252,7 +248,7 @@ function DesktopNotificationSoundsSettings({
             }
             describe={getCollapsedText(isCallsRingingEnabled, desktopSound, desktopNotificationSound, callsDesktopSound, callsNotificationSound)}
             section={UserSettingsNotificationSections.DESKTOP_NOTIFICATION_SOUND}
-            updateSection={handleChangeForMinSection}
+            updateSection={handleUpdateSection}
         />
     );
 }

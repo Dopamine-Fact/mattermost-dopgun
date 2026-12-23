@@ -3,7 +3,6 @@
 
 /* eslint-disable max-lines */
 
-import deepEqual from 'fast-deep-equal';
 import React from 'react';
 import type {MessageDescriptor} from 'react-intl';
 import {FormattedMessage, defineMessage} from 'react-intl';
@@ -28,10 +27,8 @@ import {a11yFocus} from 'utils/utils';
 
 import ManageLanguages from './manage_languages';
 import ManageTimezones from './manage_timezones';
-import RenderEmoticonsAsEmoji from './render_emoticons_as_emoji';
 
-import SettingDesktopHeader from '../headers/setting_desktop_header';
-import SettingMobileHeader from '../headers/setting_mobile_header';
+import {SettingToggle, SettingsGroup, TabHeader, UnsavedChanges} from '../settings_panel';
 
 const Preferences = Constants.Preferences;
 
@@ -39,17 +36,11 @@ function getDisplayStateFromProps(props: Props) {
     return {
         militaryTime: props.militaryTime,
         teammateNameDisplay: props.teammateNameDisplay,
-        availabilityStatusOnPosts: props.availabilityStatusOnPosts,
         channelDisplayMode: props.channelDisplayMode,
         messageDisplay: props.messageDisplay,
         colorizeUsernames: props.colorizeUsernames,
         collapseDisplay: props.collapseDisplay,
-        collapseCategoryWithUnreads: props.collapseCategoryWithUnreads,
         collapsedReplyThreads: props.collapsedReplyThreads,
-        linkPreviewDisplay: props.linkPreviewDisplay,
-        lastActiveDisplay: props.lastActiveDisplay.toString(),
-        oneClickReactionsOnPosts: props.oneClickReactionsOnPosts,
-        clickToReply: props.clickToReply,
     };
 }
 
@@ -93,9 +84,6 @@ type Props = OwnProps & {
     user: UserProfile;
     updateSection: (section: string) => void;
     activeSection?: string;
-    closeModal: () => void;
-    collapseModal: () => void;
-    setRequireConfirm?: () => void;
     timezones: Timezone[];
     userTimezone: UserTimezone;
     allowCustomThemes: boolean;
@@ -125,7 +113,7 @@ type Props = OwnProps & {
     lastActiveTimeEnabled: boolean;
     renderEmoticonsAsEmoji: string;
     actions: {
-        savePreferences: (userId: string, preferences: PreferenceType[]) => void;
+        savePreferences: (userId: string, preferences: PreferenceType[]) => Promise<ActionResult> | void;
         autoUpdateTimezone: (deviceTimezone: string) => void;
         updateMe: (user: UserProfile) => Promise<ActionResult>;
         patchUser: (user: UserProfile) => Promise<ActionResult>;
@@ -134,51 +122,38 @@ type Props = OwnProps & {
 
 type State = {
     [key: string]: any;
+
+    /** The section the drafts below belong to. */
+    section?: string;
     isSaving: boolean;
     militaryTime: string;
     teammateNameDisplay: string;
-    availabilityStatusOnPosts: string;
     channelDisplayMode: string;
     messageDisplay: string;
     colorizeUsernames: string;
     collapseDisplay: string;
-    collapseCategoryWithUnreads: string;
     collapsedReplyThreads: string;
-    linkPreviewDisplay: string;
-    lastActiveDisplay: string;
-    oneClickReactionsOnPosts: string;
-    clickToReply: string;
     handleSubmit?: () => void;
     serverError?: string;
 };
 
 export default class UserSettingsDisplay extends React.PureComponent<Props, State> {
-    public prevSections: {
-        theme: string;
-
-        clock: string;
-        linkpreview: string;
-        message_display: string;
-        channel_display_mode: string;
-        languages: string;
-    };
-
     constructor(props: Props) {
         super(props);
 
         this.state = {
             ...getDisplayStateFromProps(props),
+            section: props.activeSection,
             isSaving: false,
         };
+    }
 
-        this.prevSections = {
-            theme: 'dummySectionName', // dummy value that should never match any section name
-            clock: 'theme',
-            linkpreview: 'clock',
-            message_display: 'linkpreview',
-            channel_display_mode: 'message_display',
-            languages: 'channel_display_mode',
-        };
+    // Every section starts from the saved values. This follows the prop because the modal may keep a section with unsaved changes open.
+    static getDerivedStateFromProps(props: Props, state: State) {
+        if (props.activeSection === state.section) {
+            return null;
+        }
+        return {...getDisplayStateFromProps(props), section: props.activeSection, isSaving: false, serverError: undefined};
     }
 
     componentDidMount() {
@@ -195,34 +170,31 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
         }
     }
 
-    submitLastActive = () => {
-        const {user, actions} = this.props;
-        const {lastActiveDisplay} = this.state;
+    hasUnsavedChanges = () => {
+        return !this.state.isSaving && Object.entries(getDisplayStateFromProps(this.props)).some(([key, value]) => this.state[key] !== value);
+    };
 
+    saveLastActive = (checked: boolean) => {
+        const {user, actions} = this.props;
         const updatedUser = {
             ...user,
             props: {
                 ...user.props,
-                show_last_active: lastActiveDisplay,
+                show_last_active: String(checked),
             },
         };
 
-        const action = this.props.adminMode ? actions.patchUser : actions.updateMe;
-        action(updatedUser).
-            then((res) => {
-                if ('data' in res) {
-                    this.props.updateSection('');
-                } else if ('error' in res) {
-                    const {error} = res;
-                    let serverError;
-                    if (error instanceof Error) {
-                        serverError = error.message;
-                    } else {
-                        serverError = error as string;
-                    }
-                    this.setState({serverError, isSaving: false});
-                }
-            });
+        return this.props.adminMode ? actions.patchUser(updatedUser) : actions.updateMe(updatedUser);
+    };
+
+    savePreference = (name: string, checked: boolean) => {
+        const userId = this.props.user.id;
+        return this.props.actions.savePreferences(userId, [{
+            user_id: userId,
+            category: Preferences.CATEGORY_DISPLAY_SETTINGS,
+            name,
+            value: String(checked),
+        }]);
     };
 
     handleSubmit = async () => {
@@ -233,12 +205,6 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
             category: Preferences.CATEGORY_DISPLAY_SETTINGS,
             name: Preferences.USE_MILITARY_TIME,
             value: this.state.militaryTime,
-        };
-        const availabilityStatusOnPostsPreference = {
-            user_id: userId,
-            category: Preferences.CATEGORY_DISPLAY_SETTINGS,
-            name: Preferences.AVAILABILITY_STATUS_ON_POSTS,
-            value: this.state.availabilityStatusOnPosts,
         };
         const teammateNameDisplayPreference = {
             user_id: userId,
@@ -270,35 +236,11 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
             name: Preferences.COLLAPSE_DISPLAY,
             value: this.state.collapseDisplay,
         };
-        const collapseCategoryWithUnreadsPreference = {
-            user_id: userId,
-            category: Preferences.CATEGORY_DISPLAY_SETTINGS,
-            name: Preferences.COLLAPSE_CATEGORY_WITH_UNREADS,
-            value: this.state.collapseCategoryWithUnreads,
-        };
         const collapsedReplyThreadsPreference = {
             user_id: userId,
             category: Preferences.CATEGORY_DISPLAY_SETTINGS,
             name: Preferences.COLLAPSED_REPLY_THREADS,
             value: this.state.collapsedReplyThreads,
-        };
-        const linkPreviewDisplayPreference = {
-            user_id: userId,
-            category: Preferences.CATEGORY_DISPLAY_SETTINGS,
-            name: Preferences.LINK_PREVIEW_DISPLAY,
-            value: this.state.linkPreviewDisplay,
-        };
-        const oneClickReactionsOnPostsPreference = {
-            user_id: userId,
-            category: Preferences.CATEGORY_DISPLAY_SETTINGS,
-            name: Preferences.ONE_CLICK_REACTIONS_ENABLED,
-            value: this.state.oneClickReactionsOnPosts,
-        };
-        const clickToReplyPreference = {
-            user_id: userId,
-            category: Preferences.CATEGORY_DISPLAY_SETTINGS,
-            name: Preferences.CLICK_TO_REPLY,
-            value: this.state.clickToReply,
         };
 
         this.setState({isSaving: true});
@@ -308,63 +250,14 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
             channelDisplayModePreference,
             messageDisplayPreference,
             collapsedReplyThreadsPreference,
-            clickToReplyPreference,
             collapseDisplayPreference,
-            linkPreviewDisplayPreference,
             teammateNameDisplayPreference,
-            availabilityStatusOnPostsPreference,
-            oneClickReactionsOnPostsPreference,
             colorizeUsernamesPreference,
-            collapseCategoryWithUnreadsPreference,
         ];
 
         await this.props.actions.savePreferences(userId, preferences);
 
         this.updateSection('');
-    };
-
-    handleClockRadio = (militaryTime: string) => {
-        this.setState({militaryTime});
-    };
-
-    handleTeammateNameDisplayRadio = (teammateNameDisplay: string) => {
-        this.setState({teammateNameDisplay});
-    };
-
-    handleAvailabilityStatusRadio = (availabilityStatusOnPosts: string) => {
-        this.setState({availabilityStatusOnPosts});
-    };
-
-    handleChannelDisplayModeRadio(channelDisplayMode: string) {
-        this.setState({channelDisplayMode});
-    }
-
-    handlemessageDisplayRadio(messageDisplay: string) {
-        this.setState({messageDisplay});
-    }
-
-    handleCollapseRadio(collapseDisplay: string) {
-        this.setState({collapseDisplay});
-    }
-
-    handleCollapseReplyThreadsRadio(collapsedReplyThreads: string) {
-        this.setState({collapsedReplyThreads});
-    }
-
-    handleLastActiveRadio(lastActiveDisplay: string) {
-        this.setState({lastActiveDisplay});
-    }
-
-    handleLinkPreviewRadio(linkPreviewDisplay: string) {
-        this.setState({linkPreviewDisplay});
-    }
-
-    handleOneClickReactionsRadio = (oneClickReactionsOnPosts: string) => {
-        this.setState({oneClickReactionsOnPosts});
-    };
-
-    handleClickToReplyRadio = (clickToReply: string) => {
-        this.setState({clickToReply});
     };
 
     handleOnChange(e: React.ChangeEvent, display: {[key: string]: any}) {
@@ -373,18 +266,24 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
     }
 
     updateSection = (section: string) => {
-        this.updateState();
         this.props.updateSection(section);
     };
 
     updateState = () => {
-        const newState = getDisplayStateFromProps(this.props);
-        if (!deepEqual(newState, this.state)) {
-            this.setState(newState);
-        }
-
-        this.setState({isSaving: false});
+        this.setState({...getDisplayStateFromProps(this.props), isSaving: false});
     };
+
+    createToggle(section: string, title: MessageDescriptor, description: MessageDescriptor, value: string, onChange: (checked: boolean) => Promise<ActionResult> | void) {
+        return (
+            <SettingToggle
+                section={section}
+                title={<FormattedMessage {...title}/>}
+                description={<FormattedMessage {...description}/>}
+                checked={value === 'true'}
+                onChange={onChange}
+            />
+        );
+    }
 
     createSection(props: SectionProps) {
         const {
@@ -600,6 +499,7 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
                     saving={this.state.isSaving}
                     serverError={this.state.serverError}
                     extraInfo={extraInfo}
+                    submitExtra={<UnsavedChanges when={this.hasUnsavedChanges()}/>}
                     updateSection={this.updateSection}
                 />);
         }
@@ -614,18 +514,15 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
         }
 
         return (
-            <div>
-                <SettingItem
-                    active={active}
-                    areAllSectionsInactive={this.props.activeSection === ''}
-                    title={messageTitle}
-                    describe={describe}
-                    section={section}
-                    updateSection={this.updateSection}
-                    max={max}
-                />
-                <div className='divider-dark'/>
-            </div>
+            <SettingItem
+                active={active}
+                areAllSectionsInactive={this.props.activeSection === ''}
+                title={messageTitle}
+                describe={describe}
+                section={section}
+                updateSection={this.updateSection}
+                max={max}
+            />
         );
     }
 
@@ -666,79 +563,37 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
         let linkPreviewSection = null;
 
         if (this.props.enableLinkPreviews) {
-            linkPreviewSection = this.createSection({
-                section: 'linkpreview',
-                display: 'linkPreviewDisplay',
-                value: this.state.linkPreviewDisplay,
-                defaultDisplay: 'true',
-                title: defineMessage({
+            linkPreviewSection = this.createToggle(
+                'linkpreview',
+                defineMessage({
                     id: 'user.settings.display.linkPreviewDisplay',
                     defaultMessage: 'Website Link Previews',
                 }),
-                firstOption: {
-                    value: 'true',
-                    radionButtonText: {
-                        label: defineMessage({
-                            id: 'user.settings.display.linkPreviewOn',
-                            defaultMessage: 'On',
-                        }),
-                    },
-                },
-                secondOption: {
-                    value: 'false',
-                    radionButtonText: {
-                        label: defineMessage({
-                            id: 'user.settings.display.linkPreviewOff',
-                            defaultMessage: 'Off',
-                        }),
-                    },
-                },
-                description: defineMessage({
+                defineMessage({
                     id: 'user.settings.display.linkPreviewDesc',
                     defaultMessage: 'When available, the first web link in a message will show a preview of the website content below the message.',
                 }),
-            });
-            this.prevSections.message_display = 'linkpreview';
-        } else {
-            this.prevSections.message_display = this.prevSections.linkpreview;
+                this.props.linkPreviewDisplay,
+                (checked) => this.savePreference(Preferences.LINK_PREVIEW_DISPLAY, checked),
+            );
         }
 
         let lastActiveSection = null;
 
         if (this.props.lastActiveTimeEnabled) {
-            lastActiveSection = this.createSection({
-                section: 'lastactive',
-                display: 'lastActiveDisplay',
-                value: this.state.lastActiveDisplay,
-                defaultDisplay: 'true',
-                title: defineMessage({
+            lastActiveSection = this.createToggle(
+                'lastactive',
+                defineMessage({
                     id: 'user.settings.display.lastActiveDisplay',
                     defaultMessage: 'Share last active time',
                 }),
-                firstOption: {
-                    value: 'true',
-                    radionButtonText: {
-                        label: defineMessage({
-                            id: 'user.settings.display.lastActiveOn',
-                            defaultMessage: 'On',
-                        }),
-                    },
-                },
-                secondOption: {
-                    value: 'false',
-                    radionButtonText: {
-                        label: defineMessage({
-                            id: 'user.settings.display.lastActiveOff',
-                            defaultMessage: 'Off',
-                        }),
-                    },
-                },
-                description: defineMessage({
+                defineMessage({
                     id: 'user.settings.display.lastActiveDesc',
                     defaultMessage: 'When enabled, other users will see when you were last active.',
                 }),
-                onSubmit: this.submitLastActive,
-            });
+                String(this.props.lastActiveDisplay),
+                this.saveLastActive,
+            );
         }
 
         const clockSection = this.createSection({
@@ -817,38 +672,19 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
             disabled: this.props.lockTeammateNameDisplay,
         });
 
-        const availabilityStatusOnPostsSection = this.createSection({
-            section: 'availabilityStatus',
-            display: 'availabilityStatusOnPosts',
-            value: this.state.availabilityStatusOnPosts,
-            defaultDisplay: 'true',
-            title: defineMessage({
+        const availabilityStatusOnPostsSection = this.createToggle(
+            'availabilityStatus',
+            defineMessage({
                 id: 'user.settings.display.availabilityStatusOnPostsTitle',
                 defaultMessage: 'Show online availability on profile images',
             }),
-            firstOption: {
-                value: 'true',
-                radionButtonText: {
-                    label: defineMessage({
-                        id: 'user.settings.sidebar.on',
-                        defaultMessage: 'On',
-                    }),
-                },
-            },
-            secondOption: {
-                value: 'false',
-                radionButtonText: {
-                    label: defineMessage({
-                        id: 'user.settings.sidebar.off',
-                        defaultMessage: 'Off',
-                    }),
-                },
-            },
-            description: defineMessage({
+            defineMessage({
                 id: 'user.settings.display.availabilityStatusOnPostsDescription',
                 defaultMessage: 'When enabled, online availability is displayed on profile images in the message list.',
             }),
-        });
+            this.props.availabilityStatusOnPosts,
+            (checked) => this.savePreference(Preferences.AVAILABILITY_STATUS_ON_POSTS, checked),
+        );
 
         let timezoneSelection;
         if (!this.props.shouldAutoUpdateTimezone) {
@@ -868,23 +704,20 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
                 );
             }
             timezoneSelection = (
-                <div>
-                    <SettingItem
-                        active={active}
-                        areAllSectionsInactive={this.props.activeSection === ''}
-                        title={
-                            <FormattedMessage
-                                id='user.settings.display.timezone'
-                                defaultMessage='Timezone'
-                            />
-                        }
-                        describe={this.props.timezoneLabel}
-                        section={'timezone'}
-                        updateSection={this.updateSection}
-                        max={max}
-                    />
-                    <div className='divider-dark'/>
-                </div>
+                <SettingItem
+                    active={active}
+                    areAllSectionsInactive={this.props.activeSection === ''}
+                    title={
+                        <FormattedMessage
+                            id='user.settings.display.timezone'
+                            defaultMessage='Timezone'
+                        />
+                    }
+                    describe={this.props.timezoneLabel}
+                    section={'timezone'}
+                    updateSection={this.updateSection}
+                    max={max}
+                />
             );
         }
 
@@ -978,38 +811,19 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
             });
         }
 
-        const clickToReply = this.createSection({
-            section: Preferences.CLICK_TO_REPLY,
-            display: 'clickToReply',
-            value: this.state.clickToReply,
-            defaultDisplay: 'true',
-            title: defineMessage({
+        const clickToReply = this.createToggle(
+            Preferences.CLICK_TO_REPLY,
+            defineMessage({
                 id: 'user.settings.display.clickToReply',
                 defaultMessage: 'Click to open threads',
             }),
-            firstOption: {
-                value: 'true',
-                radionButtonText: {
-                    label: defineMessage({
-                        id: 'user.settings.sidebar.on',
-                        defaultMessage: 'On',
-                    }),
-                },
-            },
-            secondOption: {
-                value: 'false',
-                radionButtonText: {
-                    label: defineMessage({
-                        id: 'user.settings.sidebar.off',
-                        defaultMessage: 'Off',
-                    }),
-                },
-            },
-            description: defineMessage({
+            defineMessage({
                 id: 'user.settings.display.clickToReplyDescription',
                 defaultMessage: 'When enabled, click anywhere on a message to open the reply thread.',
             }),
-        });
+            this.props.clickToReply,
+            (checked) => this.savePreference(Preferences.CLICK_TO_REPLY, checked),
+        );
 
         const channelDisplayModeSection = this.createSection({
             section: Preferences.CHANNEL_DISPLAY_MODE,
@@ -1044,68 +858,46 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
             }),
         });
 
-        const collapseCategoryWithUnreadsSection = this.createSection({
-            section: Preferences.COLLAPSE_CATEGORY_WITH_UNREADS,
-            display: 'collapseCategoryWithUnreads',
-            value: this.state.collapseCategoryWithUnreads,
-            defaultDisplay: Preferences.COLLAPSE_CATEGORY_WITH_UNREADS_DEFAULT,
-            title: defineMessage({
+        const collapseCategoryWithUnreadsSection = this.createToggle(
+            Preferences.COLLAPSE_CATEGORY_WITH_UNREADS,
+            defineMessage({
                 id: 'user.settings.display.collapseCategoryWithUnreadsTitle',
                 defaultMessage: 'Collapse category with unread channels',
             }),
-            firstOption: {
-                value: 'true',
-                radionButtonText: {
-                    label: defineMessage({
-                        id: 'user.settings.sidebar.on',
-                        defaultMessage: 'On',
-                    }),
-                },
-            },
-            secondOption: {
-                value: 'false',
-                radionButtonText: {
-                    label: defineMessage({
-                        id: 'user.settings.sidebar.off',
-                        defaultMessage: 'Off',
-                    }),
-                },
-            },
-            description: defineMessage({
+            defineMessage({
                 id: 'user.settings.display.collapseCategoryWithUnreadsDescription',
                 defaultMessage: 'When enabled, collapsing a sidebar category hides all of its channels, including unread channels and channels with mentions. The channel you are viewing stays visible.',
             }),
-        });
+            this.props.collapseCategoryWithUnreads,
+            (checked) => this.savePreference(Preferences.COLLAPSE_CATEGORY_WITH_UNREADS, checked),
+        );
 
         let languagesSection;
         const userLocale = this.props.userLocale;
         const localeName = getLanguageInfo(userLocale).name;
 
         languagesSection = (
-            <div>
-                <SettingItem
-                    active={this.props.activeSection === 'languages'}
-                    areAllSectionsInactive={this.props.activeSection === ''}
-                    title={
-                        <FormattedMessage
-                            id='user.settings.display.language'
-                            defaultMessage='Language'
-                        />
-                    }
-                    describe={localeName}
-                    section={'languages'}
-                    updateSection={this.updateSection}
-                    max={(
-                        <ManageLanguages
-                            user={this.props.user}
-                            locale={userLocale}
-                            updateSection={this.updateSection}
-                            adminMode={this.props.adminMode}
-                        />
-                    )}
-                />
-                <div className='divider-dark'/>
-            </div>
+            <SettingItem
+                active={this.props.activeSection === 'languages'}
+                areAllSectionsInactive={this.props.activeSection === ''}
+                title={
+                    <FormattedMessage
+                        id='user.settings.display.language'
+                        defaultMessage='Language'
+                    />
+                }
+                describe={localeName}
+                section={'languages'}
+                updateSection={this.updateSection}
+                max={(
+                    <ManageLanguages
+                        user={this.props.user}
+                        locale={userLocale}
+                        updateSection={this.updateSection}
+                        adminMode={this.props.adminMode}
+                    />
+                )}
+            />
         );
 
         if (Object.keys(this.props.locales).length === 1) {
@@ -1115,91 +907,44 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
         let themeSection;
         if (this.props.enableThemeSelection && !this.props.adminMode) {
             themeSection = (
-                <div>
-                    <ThemeSetting
-                        selected={this.props.activeSection === 'theme'}
-                        areAllSectionsInactive={this.props.activeSection === ''}
-                        updateSection={this.updateSection}
-                        setRequireConfirm={this.props.setRequireConfirm}
-                        allowCustomThemes={this.props.allowCustomThemes}
-                    />
-                    <div className='divider-dark'/>
-                </div>
+                <ThemeSetting
+                    selected={this.props.activeSection === 'theme'}
+                    areAllSectionsInactive={this.props.activeSection === ''}
+                    updateSection={this.updateSection}
+                    allowCustomThemes={this.props.allowCustomThemes}
+                />
             );
         }
 
         let oneClickReactionsOnPostsSection;
         if (this.props.emojiPickerEnabled) {
-            oneClickReactionsOnPostsSection = this.createSection({
-                section: Preferences.ONE_CLICK_REACTIONS_ENABLED,
-                display: 'oneClickReactionsOnPosts',
-                value: this.state.oneClickReactionsOnPosts,
-                defaultDisplay: 'true',
-                title: defineMessage({
+            oneClickReactionsOnPostsSection = this.createToggle(
+                Preferences.ONE_CLICK_REACTIONS_ENABLED,
+                defineMessage({
                     id: 'user.settings.display.oneClickReactionsOnPostsTitle',
                     defaultMessage: 'Quick reactions on messages',
                 }),
-                firstOption: {
-                    value: 'true',
-                    radionButtonText: {
-                        label: defineMessage({
-                            id: 'user.settings.sidebar.on',
-                            defaultMessage: 'On',
-                        }),
-                    },
-                },
-                secondOption: {
-                    value: 'false',
-                    radionButtonText: {
-                        label: defineMessage({
-                            id: 'user.settings.sidebar.off',
-                            defaultMessage: 'Off',
-                        }),
-                    },
-                },
-                description: defineMessage({
+                defineMessage({
                     id: 'user.settings.display.oneClickReactionsOnPostsDescription',
                     defaultMessage: 'When enabled, you can react quickly with recently used reactions when hovering over a message.',
                 }),
-            });
+                this.props.oneClickReactionsOnPosts,
+                (checked) => this.savePreference(Preferences.ONE_CLICK_REACTIONS_ENABLED, checked),
+            );
         }
 
-        const renderEmoticonsAsEmojiSection = (
-            <div>
-                <SettingItem
-                    active={this.props.activeSection === 'renderEmoticonsAsEmoji'}
-                    areAllSectionsInactive={this.props.activeSection === ''}
-                    title={
-                        <FormattedMessage
-                            id='user.settings.display.renderEmoticonsAsEmojiTitle'
-                            defaultMessage='Render emoticons as emojis'
-                        />
-                    }
-                    describe={
-                        this.props.renderEmoticonsAsEmoji === 'true' ? (
-                            <FormattedMessage
-                                id='user.settings.advance.on'
-                                defaultMessage='On'
-                            />
-                        ) : (
-                            <FormattedMessage
-                                id='user.settings.advance.off'
-                                defaultMessage='Off'
-                            />
-                        )
-                    }
-                    section='renderEmoticonsAsEmoji'
-                    updateSection={this.updateSection}
-                    max={(
-                        <RenderEmoticonsAsEmoji
-                            renderEmoticonsAsEmoji={this.props.renderEmoticonsAsEmoji}
-                            user={this.props.user}
-                            updateSection={this.updateSection}
-                        />
-                    )}
-                />
-                <div className='divider-dark'/>
-            </div>
+        const renderEmoticonsAsEmojiSection = this.createToggle(
+            'renderEmoticonsAsEmoji',
+            defineMessage({
+                id: 'user.settings.display.renderEmoticonsAsEmojiTitle',
+                defaultMessage: 'Render emoticons as emojis',
+            }),
+            defineMessage({
+                id: 'user.settings.display.renderEmoticonsAsEmojiDesc',
+                defaultMessage: 'When enabled, text emoticons in messages will automatically be rendered as emojis (For example :D as 😄)',
+            }),
+            this.props.renderEmoticonsAsEmoji,
+            (checked) => this.savePreference(Preferences.RENDER_EMOTICONS_AS_EMOJI, checked),
         );
 
         return (
@@ -1208,43 +953,89 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
                 aria-labelledby='displayButton'
                 role='tabpanel'
             >
-                <SettingMobileHeader
-                    closeModal={this.props.closeModal}
-                    collapseModal={this.props.collapseModal}
-                    text={
-                        <FormattedMessage
-                            id='user.settings.display.title'
-                            defaultMessage='Display Settings'
-                        />
-                    }
-                />
                 <div className='user-settings'>
-                    <SettingDesktopHeader
+                    <TabHeader
                         id='displaySettingsTitle'
-                        text={
+                        title={
                             <FormattedMessage
-                                id='user.settings.display.title'
-                                defaultMessage='Display Settings'
+                                id='user.settings.modal.display'
+                                defaultMessage='Display'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.display.description'
+                                defaultMessage='Personalize how your workspace looks'
                             />
                         }
                     />
-                    <div className='divider-dark first'/>
-                    {themeSection}
-                    {collapsedReplyThreads}
-                    {clockSection}
-                    {teammateNameDisplaySection}
-                    {availabilityStatusOnPostsSection}
-                    {lastActiveSection}
-                    {timezoneSelection}
-                    {linkPreviewSection}
-                    {collapseSection}
-                    {messageDisplaySection}
-                    {clickToReply}
-                    {channelDisplayModeSection}
-                    {collapseCategoryWithUnreadsSection}
-                    {oneClickReactionsOnPostsSection}
-                    {renderEmoticonsAsEmojiSection}
-                    {languagesSection}
+                    <SettingsGroup
+                        id='displayAppearance'
+                        icon='icon-palette-outline'
+                        title={
+                            <FormattedMessage
+                                id='user.settings.display.appearance.title'
+                                defaultMessage='Appearance'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.display.appearance.description'
+                                defaultMessage='Make the workspace your own'
+                            />
+                        }
+                    >
+                        {themeSection}
+                        {clockSection}
+                        {teammateNameDisplaySection}
+                        {availabilityStatusOnPostsSection}
+                        {lastActiveSection}
+                        {timezoneSelection}
+                        {languagesSection}
+                    </SettingsGroup>
+                    <SettingsGroup
+                        id='displayMessages'
+                        icon='icon-message-text-outline'
+                        title={
+                            <FormattedMessage
+                                id='user.settings.display.messages.title'
+                                defaultMessage='Messages and threads'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.display.messages.description'
+                                defaultMessage='Choose how conversations appear'
+                            />
+                        }
+                    >
+                        {collapsedReplyThreads}
+                        {linkPreviewSection}
+                        {collapseSection}
+                        {messageDisplaySection}
+                        {clickToReply}
+                        {oneClickReactionsOnPostsSection}
+                        {renderEmoticonsAsEmojiSection}
+                    </SettingsGroup>
+                    <SettingsGroup
+                        id='displayChannels'
+                        icon='icon-format-list-bulleted'
+                        title={
+                            <FormattedMessage
+                                id='user.settings.display.channels.title'
+                                defaultMessage='Channels'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.display.channels.description'
+                                defaultMessage='Adjust the channel layout'
+                            />
+                        }
+                    >
+                        {channelDisplayModeSection}
+                        {collapseCategoryWithUnreadsSection}
+                    </SettingsGroup>
                 </div>
             </div>
         );

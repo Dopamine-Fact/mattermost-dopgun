@@ -16,12 +16,12 @@ import {isMac} from '@/utils';
 describe('Verify Accessibility Support in different sections in Settings and Profile Dialog', () => {
     const accountSettings = {
         profile: [
+            {key: 'picture', label: 'Change picture', type: 'image'},
             {key: 'name', label: 'Full Name', type: 'text'},
             {key: 'username', label: 'Username', type: 'text'},
             {key: 'nickname', label: 'Nickname', type: 'text'},
             {key: 'position', label: 'Position', type: 'text'},
             {key: 'email', label: 'Email', type: 'text'},
-            {key: 'picture', label: 'Profile Picture', type: 'image'},
         ],
         security: [
             {key: 'password', label: 'Password', type: 'text'},
@@ -34,9 +34,9 @@ describe('Verify Accessibility Support in different sections in Settings and Pro
             {key: 'desktopAndMobile', label: 'Desktop and mobile notifications', type: 'radio'},
             {key: 'desktopNotificationSound', label: 'Desktop notification sounds', type: 'radio'},
             {key: 'email', label: 'Email notifications', type: 'radio'},
-            {key: 'channelMentionAutoFollow', label: 'Auto-follow threads on channel-wide mentions', type: 'radio'},
             {key: 'keywordsAndMentions', label: 'Keywords that trigger notifications', type: 'checkbox'},
             {key: 'keywordsAndHighlight', label: 'Keywords that get highlighted (without notifications)', type: 'checkbox'},
+            {key: 'channelMentionAutoFollow', label: 'Auto-follow threads on channel-wide mentions', type: 'radio'},
             {key: 'replyNotifications', label: 'Reply notifications', type: 'radio'},
         ],
         display: [
@@ -46,14 +46,14 @@ describe('Verify Accessibility Support in different sections in Settings and Pro
             {key: 'availabilityStatus', label: 'Show online availability on profile images', type: 'radio'},
             {key: 'lastactive', label: 'Share last active time', type: 'radio'},
             {key: 'timezone', label: 'Timezone', type: 'none'},
+            {key: 'languages', label: 'Language', type: 'dropdown'},
             {key: 'collapse', label: 'Default Appearance of Image Previews', type: 'radio'},
             {key: 'message_display', label: 'Message Display', type: 'radio'},
             {key: 'click_to_reply', label: 'Click to open threads', type: 'radio'},
-            {key: 'channel_display_mode', label: 'Channel Display', type: 'radio'},
-            {key: 'collapse_category_with_unreads', label: 'Collapse category with unread channels', type: 'radio'},
             {key: 'one_click_reactions_enabled', label: 'Quick reactions on messages', type: 'radio'},
             {key: 'renderEmoticonsAsEmoji', label: 'Render emoticons as emojis', type: 'radio'},
-            {key: 'languages', label: 'Language', type: 'dropdown'},
+            {key: 'channel_display_mode', label: 'Channel Display', type: 'radio'},
+            {key: 'collapse_category_with_unreads', label: 'Collapse category with unread channels', type: 'radio'},
         ],
         sidebar: [
             {key: 'showUnreadsCategory', label: 'Group unread channels separately', type: 'multiple'},
@@ -92,15 +92,6 @@ describe('Verify Accessibility Support in different sections in Settings and Pro
     });
 
     it('MM-T1465_1 Verify Label & Tab behavior in section links', () => {
-        // * Verify aria-label and tab support in section of Account settings modal
-        cy.uiOpenProfileModal('Profile Settings');
-        cy.findByRole('tab', {name: 'profile settings'}).should('be.visible').focus().should('be.focused');
-        ['profile settings', 'security'].forEach((text) => {
-            // * Verify aria-label on each tab and it supports navigating to the next tab with arrow keys
-            cy.focused().should('have.attr', 'aria-label', text).type('{downarrow}');
-        });
-        cy.uiClose();
-
         // * Verify aria-label and tab support in section of Settings modal
         cy.uiOpenSettingsModal();
         cy.findByRole('tab', {name: 'notifications'}).should('be.visible').focus().should('be.focused');
@@ -117,12 +108,9 @@ describe('Verify Accessibility Support in different sections in Settings and Pro
         // # Open profile settings modal
         cy.uiOpenProfileModal('Profile Settings');
 
-        // * Verify if the focus goes to the individual fields in Profile section
-        cy.findByRole('tab', {name: 'profile settings'}).click().tab();
+        // * Verify if the focus goes through the individual fields in Profile details, then in Security
+        cy.get('#pictureEdit').focus();
         verifySettings(accountSettings.profile);
-
-        // * Verify if the focus goes to the individual fields in Security section
-        cy.findByRole('tab', {name: 'security'}).click().tab();
         verifySettings(accountSettings.security);
         cy.uiClose();
 
@@ -230,7 +218,7 @@ describe('Verify Accessibility Support in different sections in Settings and Pro
         // * Verify image alt in profile image
         cy.get('.profile-img').should('have.attr', 'alt', 'profile image');
 
-        cy.get('#profileSettings').then((el) => {
+        cy.get('#accountSettingsModal').then((el) => {
             if (el.find('.profile-img__remove').length > 0) {
                 cy.findByTestId('removeSettingPicture').click();
                 cy.uiSave();
@@ -280,8 +268,7 @@ describe('Verify Accessibility Support in different sections in Settings and Pro
         cy.postMessage('hello');
 
         // # Go to Security Settings
-        cy.uiOpenProfileModal('Profile Settings');
-        cy.get('#securityButton').click();
+        cy.uiOpenProfileModal('Security');
 
         // * Check Tab behavior in MFA section
         cy.get('#mfaEdit').click();

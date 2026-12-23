@@ -1,6 +1,7 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
+import classNames from 'classnames';
 import React from 'react';
 import {FormattedMessage, injectIntl} from 'react-intl';
 import type {IntlShape} from 'react-intl';
@@ -14,6 +15,7 @@ import type {ActionResult} from 'mattermost-redux/types/actions';
 import ConfirmModal from 'components/confirm_modal';
 import SettingsSidebar, {normalizePluginIcon} from 'components/settings_sidebar';
 import UserSettings from 'components/user_settings';
+import {SetRequireConfirmContext} from 'components/user_settings/settings_panel';
 import LoadingSpinner from 'components/widgets/loading/loading_spinner';
 import SmartLoader from 'components/widgets/smart_loader';
 
@@ -170,17 +172,6 @@ class UserSettingsModal extends React.PureComponent<Props, State> {
         this.props.onExited();
     };
 
-    // Called to hide the settings pane when on mobile
-    handleCollapse = () => {
-        const el = this.modalBodyRef.current;
-        el?.closest('.modal-dialog')!.classList.remove('display--content');
-
-        this.setState({
-            active_tab: '',
-            active_section: '',
-        });
-    };
-
     handleConfirm = () => {
         this.setState({
             showConfirmModal: false,
@@ -228,15 +219,6 @@ class UserSettingsModal extends React.PureComponent<Props, State> {
         }
     };
 
-    // Called by settings tabs when their back button is pressed
-    collapseModal = () => {
-        if (this.requireConfirm) {
-            this.showConfirmModal(this.collapseModal);
-        } else {
-            this.handleCollapse();
-        }
-    };
-
     updateTab = (tab?: string, skipConfirm?: boolean) => {
         if (!skipConfirm && this.requireConfirm) {
             this.showConfirmModal(() => this.updateTab(tab, true));
@@ -248,8 +230,15 @@ class UserSettingsModal extends React.PureComponent<Props, State> {
         }
     };
 
+    setRequireConfirm = (requireConfirm?: boolean, customConfirmAction?: (handleConfirm: () => void) => void) => {
+        this.requireConfirm = requireConfirm || false;
+        this.customConfirmAction = customConfirmAction || null;
+    };
+
     updateSection = (section?: string, skipConfirm?: boolean) => {
-        if (!skipConfirm && this.requireConfirm) {
+        // Save and Cancel close the open section on purpose, so only a custom confirmation holds them back.
+        const mayAsk = Boolean(section) || this.customConfirmAction !== null;
+        if (!skipConfirm && this.requireConfirm && mayAsk) {
             this.showConfirmModal(() => this.updateSection(section, true));
         } else {
             this.setState({active_section: section ?? ''});
@@ -286,24 +275,6 @@ class UserSettingsModal extends React.PureComponent<Props, State> {
         ];
     };
 
-    getProfileSettingsTab = () => {
-        const {formatMessage} = this.props.intl;
-        return [
-            {
-                name: 'profile',
-                uiName: formatMessage({id: 'user.settings.modal.profile', defaultMessage: 'Profile Settings'}),
-                icon: 'icon icon-settings-outline',
-                iconTitle: formatMessage({id: 'user.settings.profile.icon', defaultMessage: 'Profile Settings Icon'}),
-            },
-            {
-                name: 'security',
-                uiName: formatMessage({id: 'user.settings.modal.security', defaultMessage: 'Security'}),
-                icon: 'icon icon-lock-outline',
-                iconTitle: formatMessage({id: 'user.settings.security.icon', defaultMessage: 'Security Settings Icon'}),
-            },
-        ];
-    };
-
     getPluginsSettingsTab = () => {
         return Object.values(this.props.pluginSettings).map((v) => {
             return {
@@ -318,16 +289,19 @@ class UserSettingsModal extends React.PureComponent<Props, State> {
     render() {
         const {formatMessage} = this.props.intl;
 
+        // Profile and security share one panel, so there are no tabs to choose from.
+        const isProfile = this.state.active_tab === 'profile' || this.state.active_tab === 'security';
+
         let modalTitle: string;
         if (this.props.adminMode && this.props.user) {
             modalTitle = formatMessage(
                 {id: 'userSettings.adminMode.modal_header', defaultMessage: "Manage {userDisplayName}'s Settings"},
                 {userDisplayName: getDisplayName(this.props.user)},
             );
-        } else if (this.props.isContentProductSettings) {
-            modalTitle = formatMessage({id: 'global_header.productSettings', defaultMessage: 'Settings'});
-        } else {
+        } else if (isProfile) {
             modalTitle = formatMessage({id: 'user.settings.modal.title', defaultMessage: 'Profile'});
+        } else {
+            modalTitle = formatMessage({id: 'global_header.productSettings', defaultMessage: 'Settings'});
         }
 
         const headerTitle = (
@@ -355,7 +329,7 @@ class UserSettingsModal extends React.PureComponent<Props, State> {
         return (
             <GenericModal
                 id='accountSettingsModal'
-                className='a11y__modal settings-modal UserSettingsModal'
+                className={classNames('a11y__modal settings-modal UserSettingsModal', {'UserSettingsModal--profile': isProfile})}
                 show={this.state.show}
                 onHide={this.handleHide}
                 onExited={this.handleHidden}
@@ -385,31 +359,32 @@ class UserSettingsModal extends React.PureComponent<Props, State> {
                     {!this.state.loading && this.props.user &&
                         <>
                             <div className='settings-table'>
-                                <div className='settings-links'>
-                                    <SettingsSidebar
-                                        tabs={this.props.isContentProductSettings ? this.getUserSettingsTabs() : this.getProfileSettingsTab()}
-                                        pluginTabs={this.props.isContentProductSettings ? this.getPluginsSettingsTab() : []}
-                                        activeTab={this.state.active_tab}
-                                        updateTab={this.updateTab}
-                                    />
-                                </div>
-                                <div className='settings-content minimize-settings'>
-                                    <UserSettings
-                                        activeTab={this.state.active_tab}
-                                        activeSection={this.state.active_section}
-                                        updateSection={this.updateSection}
-                                        updateTab={this.updateTab}
-                                        closeModal={this.closeModal}
-                                        collapseModal={this.collapseModal}
-                                        setRequireConfirm={(requireConfirm?: boolean, customConfirmAction?: () => () => void) => {
-                                            this.requireConfirm = requireConfirm || false;
-                                            this.customConfirmAction = customConfirmAction || null;
-                                        }}
-                                        pluginSettings={this.props.pluginSettings}
-                                        user={this.props.user}
-                                        adminMode={this.props.adminMode}
-                                        userPreferences={this.props.userPreferences}
-                                    />
+                                {!isProfile && (
+                                    <div className='settings-links'>
+                                        <SettingsSidebar
+                                            tabs={this.getUserSettingsTabs()}
+                                            pluginTabs={this.getPluginsSettingsTab()}
+                                            activeTab={this.state.active_tab}
+                                            updateTab={this.updateTab}
+                                            tabsStayVisibleOnMobile={true}
+                                        />
+                                    </div>
+                                )}
+                                <div className='settings-content'>
+                                    <SetRequireConfirmContext.Provider value={this.setRequireConfirm}>
+                                        <UserSettings
+                                            activeTab={this.state.active_tab}
+                                            activeSection={this.state.active_section}
+                                            updateSection={this.updateSection}
+                                            updateTab={this.updateTab}
+                                            closeModal={this.closeModal}
+                                            setRequireConfirm={this.setRequireConfirm}
+                                            pluginSettings={this.props.pluginSettings}
+                                            user={this.props.user}
+                                            adminMode={this.props.adminMode}
+                                            userPreferences={this.props.userPreferences}
+                                        />
+                                    </SetRequireConfirmContext.Provider>
                                 </div>
                             </div>
                         </>
@@ -417,6 +392,7 @@ class UserSettingsModal extends React.PureComponent<Props, State> {
                 </div>
 
                 <ConfirmModal
+                    modalClass='UserSettingsModal--sharp'
                     title={formatMessage({id: 'user.settings.modal.confirmTitle', defaultMessage: 'Discard Changes?'})}
                     message={formatMessage({
                         id: 'user.settings.modal.confirmMsg',

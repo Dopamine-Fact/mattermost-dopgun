@@ -26,7 +26,6 @@ export type OwnProps = {
     updateSection: (section: string) => void;
     activeSection: string;
     closeModal: () => void;
-    collapseModal: () => void;
     adminMode?: boolean;
     userPreferences?: PreferencesType;
 };

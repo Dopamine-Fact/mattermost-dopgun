@@ -104,8 +104,8 @@ export default class MfaSection extends React.PureComponent<Props, State> {
 
         return (
             <FormattedMessage
-                id='user.settings.security.inactive'
-                defaultMessage='Inactive'
+                id='user.settings.mfa.inactiveSummary'
+                defaultMessage='Add another layer of security to your account'
             />
         );
     };
@@ -202,6 +202,17 @@ export default class MfaSection extends React.PureComponent<Props, State> {
                     title={title}
                     describe={this.renderDescription()}
                     section={SECTION_MFA}
+                    editLabel={this.props.mfaActive ? (
+                        <FormattedMessage
+                            id='user.settings.security.manage'
+                            defaultMessage='Manage'
+                        />
+                    ) : (
+                        <FormattedMessage
+                            id='user.settings.mfa.setUp'
+                            defaultMessage='Set up'
+                        />
+                    )}
                     updateSection={this.props.updateSection}
                     ref={this.minRef}
                 />

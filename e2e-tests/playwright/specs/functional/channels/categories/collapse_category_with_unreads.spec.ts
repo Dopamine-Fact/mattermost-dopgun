@@ -118,11 +118,7 @@ test.describe('Collapse category with unread channels', () => {
             // # Open Settings > Display and turn the setting on
             const settingsModal = await channelsPage.openSettings();
             const displaySettings = await settingsModal.openDisplayTab();
-            await displaySettings.collapseCategoryWithUnreadsEditButton.click();
-            await displaySettings.verifySectionIsExpanded('collapseCategoryWithUnreads');
-            await displaySettings.container.getByRole('radio', {name: 'On', exact: true}).check();
-            await displaySettings.container.getByRole('button', {name: 'Save', exact: true}).click();
-            await expect(displaySettings.container.locator('#collapse_category_with_unreadsDesc')).toHaveText('On');
+            await displaySettings.container.locator('label[for="collapse_category_with_unreadsEdit"]').check();
             await settingsModal.closeButton.click();
 
             // * Verify the save wrote the value true

@@ -4,7 +4,7 @@
 /* eslint-disable max-lines */
 
 import React, {PureComponent, type JSX} from 'react';
-import {defineMessage, defineMessages, FormattedDate, FormattedMessage, FormattedList, injectIntl} from 'react-intl';
+import {defineMessage, defineMessages, FormattedMessage, FormattedList, injectIntl} from 'react-intl';
 import type {IntlShape} from 'react-intl';
 import {useSelector} from 'react-redux';
 
@@ -38,8 +38,9 @@ import * as Utils from 'utils/utils';
 
 import type {GlobalState} from 'types/store';
 
-import SettingDesktopHeader from '../headers/setting_desktop_header';
-import SettingMobileHeader from '../headers/setting_mobile_header';
+import ProfileCard from './profile_card';
+
+import {ManagedLabel, SettingsGroup, UnsavedChanges} from '../settings_panel';
 
 const holders = defineMessages({
     usernameReserved: {
@@ -82,14 +83,6 @@ const holders = defineMessages({
         id: 'user.settings.general.imageTooLarge',
         defaultMessage: 'Unable to upload profile image. File is too large.',
     },
-    uploadImage: {
-        id: 'user.settings.general.uploadImage',
-        defaultMessage: "Click 'Edit' to upload an image.",
-    },
-    uploadImageMobile: {
-        id: 'user.settings.general.mobile.uploadImage',
-        defaultMessage: 'Click to upload an image',
-    },
     fullName: {
         id: 'user.settings.general.fullName',
         defaultMessage: 'Full Name',
@@ -122,8 +115,6 @@ export type Props = {
     updateSection: (section: string) => void;
     updateTab: (notifications: string) => void;
     activeSection?: string;
-    closeModal: () => void;
-    collapseModal: () => void;
     isMobileView: boolean;
     maxFileSize: number;
     customProfileAttributeFields: UserPropertyField[];
@@ -153,6 +144,9 @@ export type Props = {
 };
 
 type State = {
+
+    /** The section the drafts below belong to. */
+    section?: string;
     username: string;
     firstName: string;
     lastName: string;
@@ -189,7 +183,12 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
     constructor(props: Props) {
         super(props);
 
-        this.state = this.setupInitialState(props);
+        this.state = UserSettingsGeneralTab.setupInitialState(props);
+    }
+
+    // Every section starts from the saved values. This follows the prop because the modal may keep a section with unsaved changes open.
+    static getDerivedStateFromProps(props: Props, state: State) {
+        return props.activeSection === state.section ? null : UserSettingsGeneralTab.setupInitialState(props);
     }
 
     componentDidMount() {
@@ -197,6 +196,45 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
             this.props.actions.getCustomProfileAttributeValues(this.props.user.id);
         }
     }
+
+    componentDidUpdate(prevProps: Props) {
+        if (prevProps.activeSection !== this.props.activeSection) {
+            this.submitActive = false;
+        }
+    }
+
+    hasUnsavedChanges = () => {
+        const {user, activeSection = '', customProfileAttributeFields} = this.props;
+        const state = this.state;
+        if (state.sectionIsSaving || state.loadingPicture) {
+            return false;
+        }
+
+        switch (activeSection) {
+        case 'name':
+            return state.firstName !== user.first_name || state.lastName !== user.last_name;
+        case 'username':
+            return state.username !== user.username;
+        case 'nickname':
+            return state.nickname !== user.nickname;
+        case 'position':
+            return state.position !== user.position;
+        case 'email':
+            return Boolean(state.email || state.confirmEmail || state.currentPassword);
+        case 'picture':
+            return Boolean(state.pictureFile);
+        }
+
+        // An admin may delete the field while it is being edited.
+        const attributeID = activeSection.replace('customAttribute_', '');
+        if (!customProfileAttributeFields?.some((field) => field.id === attributeID)) {
+            return false;
+        }
+        const comparable = (value?: string | string[]) => JSON.stringify(value?.length ? value : '');
+        return comparable(state.customAttributeValues[attributeID]) !== comparable(user.custom_profile_attributes?.[attributeID]);
+    };
+
+    renderUnsavedChanges = () => <UnsavedChanges when={this.hasUnsavedChanges()}/>;
 
     handleEmailResend = (email: string) => {
         this.setState({resendStatus: 'sending', showSpinner: true});
@@ -394,7 +432,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                     this.updateSection('');
                     this.submitActive = false;
                 } else if (err) {
-                    const state = this.setupInitialState(this.props);
+                    const state = UserSettingsGeneralTab.setupInitialState(this.props);
                     state.serverError = err.message;
                     this.setState(state);
                 }
@@ -523,14 +561,13 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
     };
 
     updateSection = (section: string) => {
-        this.setState(Object.assign({}, this.setupInitialState(this.props), {pictureError: '', serverError: '', emailError: '', sectionIsSaving: false}));
-        this.submitActive = false;
         this.props.updateSection(section);
     };
 
-    setupInitialState(props: Props) {
+    static setupInitialState(props: Props) {
         const user = props.user;
         return {
+            section: props.activeSection,
             username: user.username,
             firstName: user.first_name,
             lastName: user.last_name,
@@ -545,6 +582,8 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
             sectionIsSaving: false,
             showSpinner: false,
             serverError: '',
+            emailError: '',
+            pictureError: '',
             customAttributeValues: user.custom_profile_attributes || {},
         };
     }
@@ -824,6 +863,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                     submit={submit}
                     saving={this.state.sectionIsSaving}
                     serverError={this.state.serverError}
+                    submitExtra={this.renderUnsavedChanges()}
                     updateSection={this.updateSection}
                     isValid={this.isEmailValid()}
                 />
@@ -907,6 +947,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                 }
                 describe={describe}
                 section={'email'}
+                editLabel={this.props.user.auth_service !== '' && <ManagedLabel/>}
                 updateSection={this.updateSection}
                 max={max}
             />
@@ -940,6 +981,16 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
         const user = this.props.user;
         const {formatMessage} = this.props.intl;
 
+        const lockNameFields = this.isFieldLockedByAdmin('name');
+        const firstNameLocked = lockNameFields && user.first_name !== '';
+        const lastNameLocked = lockNameFields && user.last_name !== '';
+        const handledExternally =
+            (user.auth_service === Constants.LDAP_SERVICE &&
+                (this.props.ldapFirstNameAttributeSet || this.props.ldapLastNameAttributeSet)) ||
+            (user.auth_service === Constants.SAML_SERVICE &&
+                (this.props.samlFirstNameAttributeSet || this.props.samlLastNameAttributeSet)) ||
+            Constants.OAUTH_SERVICES.includes(user.auth_service);
+
         const active = this.props.activeSection === 'name';
         let max = null;
         if (active) {
@@ -947,16 +998,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
 
             let extraInfo;
             let submit = null;
-            const lockNameFields = this.isFieldLockedByAdmin('name');
-            const firstNameLocked = lockNameFields && user.first_name !== '';
-            const lastNameLocked = lockNameFields && user.last_name !== '';
-            if (
-                (this.props.user.auth_service === Constants.LDAP_SERVICE &&
-                    (this.props.ldapFirstNameAttributeSet || this.props.ldapLastNameAttributeSet)) ||
-                (this.props.user.auth_service === Constants.SAML_SERVICE &&
-                    (this.props.samlFirstNameAttributeSet || this.props.samlLastNameAttributeSet)) ||
-                (Constants.OAUTH_SERVICES.includes(this.props.user.auth_service))
-            ) {
+            if (handledExternally) {
                 extraInfo = (
                     <span>
                         <FormattedMessage
@@ -1030,7 +1072,6 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
 
                 const notifClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
                     e.preventDefault();
-                    this.updateSection('');
                     this.props.updateTab('notifications');
                 };
 
@@ -1064,11 +1105,13 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
 
             max = (
                 <SettingItemMax
+                    containerStyle='SettingsPanel__twoColumns'
                     title={formatMessage(holders.fullName)}
                     inputs={inputs}
                     submit={submit}
                     saving={this.state.sectionIsSaving}
                     serverError={this.state.serverError}
+                    submitExtra={this.renderUnsavedChanges()}
                     updateSection={this.updateSection}
                     extraInfo={extraInfo}
                 />
@@ -1107,6 +1150,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                 title={formatMessage(holders.fullName)}
                 describe={describe}
                 section={'name'}
+                editLabel={(handledExternally || (firstNameLocked && lastNameLocked)) && <ManagedLabel/>}
                 updateSection={this.updateSection}
                 max={max}
             />
@@ -1117,6 +1161,9 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
         const user = this.props.user;
         const {formatMessage} = this.props.intl;
 
+        const handledExternally = (user.auth_service === Constants.LDAP_SERVICE && this.props.ldapNicknameAttributeSet) || (user.auth_service === Constants.SAML_SERVICE && this.props.samlNicknameAttributeSet);
+        const lockedByAdmin = this.isFieldLockedByAdmin('nickname');
+
         const active = this.props.activeSection === 'nickname';
         let max = null;
         if (active) {
@@ -1124,7 +1171,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
 
             let extraInfo;
             let submit = null;
-            if ((this.props.user.auth_service === 'ldap' && this.props.ldapNicknameAttributeSet) || (this.props.user.auth_service === Constants.SAML_SERVICE && this.props.samlNicknameAttributeSet)) {
+            if (handledExternally) {
                 extraInfo = (
                     <span>
                         <FormattedMessage
@@ -1133,7 +1180,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                         />
                     </span>
                 );
-            } else if (this.isFieldLockedByAdmin('nickname')) {
+            } else if (lockedByAdmin) {
                 extraInfo = this.createFieldManagedByAdminMessage();
             } else {
                 let nicknameLabel: JSX.Element | string = (
@@ -1187,6 +1234,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                     submit={submit}
                     saving={this.state.sectionIsSaving}
                     serverError={this.state.serverError}
+                    submitExtra={this.renderUnsavedChanges()}
                     updateSection={this.updateSection}
                     extraInfo={extraInfo}
                 />
@@ -1220,6 +1268,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                 title={formatMessage(holders.nickname)}
                 describe={describe}
                 section={'nickname'}
+                editLabel={(handledExternally || lockedByAdmin) && <ManagedLabel/>}
                 updateSection={this.updateSection}
                 max={max}
             />
@@ -1229,6 +1278,8 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
     createUsernameSection = () => {
         const {formatMessage} = this.props.intl;
 
+        const lockedByAdmin = this.isFieldLockedByAdmin('username');
+
         const active = this.props.activeSection === 'username';
         let max = null;
         if (active) {
@@ -1236,7 +1287,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
 
             let extraInfo;
             let submit = null;
-            if (this.isFieldLockedByAdmin('username')) {
+            if (lockedByAdmin) {
                 extraInfo = this.createFieldManagedByAdminMessage();
             } else if (this.props.user.auth_service === '') {
                 let usernameLabel: JSX.Element | string = (
@@ -1316,6 +1367,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                     submit={submit}
                     saving={this.state.sectionIsSaving}
                     serverError={this.state.serverError}
+                    submitExtra={this.renderUnsavedChanges()}
                     updateSection={this.updateSection}
                     extraInfo={extraInfo}
                     isValid={Utils.isValidUsername(this.state.username) === undefined}
@@ -1329,6 +1381,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                 title={formatMessage(holders.username)}
                 describe={this.props.user.username}
                 section={'username'}
+                editLabel={(lockedByAdmin || this.props.user.auth_service !== '') && <ManagedLabel/>}
                 updateSection={this.updateSection}
                 max={max}
             />
@@ -1339,6 +1392,9 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
         const user = this.props.user;
         const {formatMessage} = this.props.intl;
 
+        const handledExternally = (user.auth_service === Constants.LDAP_SERVICE && this.props.ldapPositionAttributeSet) || (user.auth_service === Constants.SAML_SERVICE && this.props.samlPositionAttributeSet);
+        const lockedByAdmin = this.isFieldLockedByAdmin('position');
+
         const active = this.props.activeSection === 'position';
         let max = null;
         if (active) {
@@ -1346,7 +1402,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
 
             let extraInfo: JSX.Element | string;
             let submit = null;
-            if ((this.props.user.auth_service === Constants.LDAP_SERVICE && this.props.ldapPositionAttributeSet) || (this.props.user.auth_service === Constants.SAML_SERVICE && this.props.samlPositionAttributeSet)) {
+            if (handledExternally) {
                 extraInfo = (
                     <span>
                         <FormattedMessage
@@ -1355,7 +1411,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                         />
                     </span>
                 );
-            } else if (this.isFieldLockedByAdmin('position')) {
+            } else if (lockedByAdmin) {
                 extraInfo = this.createFieldManagedByAdminMessage();
             } else {
                 let positionLabel: JSX.Element | string = (
@@ -1410,6 +1466,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                     submit={submit}
                     saving={this.state.sectionIsSaving}
                     serverError={this.state.serverError}
+                    submitExtra={this.renderUnsavedChanges()}
                     updateSection={this.updateSection}
                     extraInfo={extraInfo}
                 />
@@ -1443,6 +1500,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                 title={formatMessage(holders.position)}
                 describe={describe}
                 section={'position'}
+                editLabel={(handledExternally || lockedByAdmin) && <ManagedLabel/>}
                 updateSection={this.updateSection}
                 max={max}
             />
@@ -1482,6 +1540,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                         updateSection={this.updateSection}
                         sectionIsSaving={this.state.sectionIsSaving}
                         serverError={this.state.serverError}
+                        unsaved={this.hasUnsavedChanges()}
                         isMobileView={this.props.isMobileView}
                         user={this.props.user}
                     />
@@ -1491,6 +1550,16 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
             const sectionName = 'customAttribute_' + attribute.id;
             const active = this.props.activeSection === sectionName;
             let max = null;
+
+            const isProtected = Boolean(attribute.attrs?.protected);
+            const isSynced = isPropertyFieldSyncedForAuthService(attribute, this.props.user.auth_service);
+            const isAdminManaged = attribute.attrs?.managed === 'admin';
+
+            // Owner-managed fields (e.g. SCIM-provisioned) are written only
+            // by the owning integration; the server rejects human value
+            // writes, so render them read-only just like synced fields.
+            const isOwnerManaged = Boolean(attribute.attrs?.owners?.length);
+            const isManaged = isSynced || isOwnerManaged || isAdminManaged || isProtected;
 
             // Option ids map to their option names, or stay raw when the option is gone.
             const getDisplayValue = (attributeValue: string | string[] | undefined): string | string[] => {
@@ -1539,18 +1608,10 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                     return undefined;
                 };
 
-                const isProtected = Boolean(attribute.attrs?.protected);
-                const isSynced = isPropertyFieldSyncedForAuthService(attribute, this.props.user.auth_service);
-                const isAdminManaged = attribute.attrs?.managed === 'admin';
-
-                // Owner-managed fields (e.g. SCIM-provisioned) are written only
-                // by the owning integration; the server rejects human value
-                // writes, so render them read-only just like synced fields.
-                const isOwnerManaged = Boolean(attribute.attrs?.owners?.length);
                 const optionsOmitted = Boolean(attribute.attrs?.options_omitted);
 
                 const omitLocksField = optionsOmitted;
-                const isReadOnly = isSynced || isOwnerManaged || isAdminManaged || isProtected || omitLocksField;
+                const isReadOnly = isManaged || omitLocksField;
 
                 if (isSynced) {
                     extraInfo = (
@@ -1679,6 +1740,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                         submit={submit}
                         saving={this.state.sectionIsSaving}
                         serverError={this.state.serverError}
+                        submitExtra={this.renderUnsavedChanges()}
                         updateSection={this.updateSection}
                         extraInfo={extraInfo}
                         isValid={validate() === undefined}
@@ -1705,19 +1767,17 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
             }
 
             return (
-                <div key={sectionName}>
-                    <SettingItem
-                        key={'settingItem_' + attribute.id}
-                        active={active}
-                        areAllSectionsInactive={this.props.activeSection === ''}
-                        title={getUserPropertyFieldLabel(attribute)}
-                        describe={describe}
-                        section={sectionName}
-                        updateSection={this.updateSection}
-                        max={max}
-                    />
-                    <div className='divider-dark'/>
-                </div>
+                <SettingItem
+                    key={sectionName}
+                    active={active}
+                    areAllSectionsInactive={this.props.activeSection === ''}
+                    title={getUserPropertyFieldLabel(attribute)}
+                    describe={describe}
+                    section={sectionName}
+                    editLabel={isManaged && <ManagedLabel/>}
+                    updateSection={this.updateSection}
+                    max={max}
+                />
             );
         });
         return <>{attributeSections}</>;
@@ -1727,16 +1787,17 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
         const user = this.props.user;
         const {formatMessage} = this.props.intl;
 
-        const active = this.props.activeSection === 'picture';
-        let max = null;
+        const handledExternally = (user.auth_service === Constants.LDAP_SERVICE || user.auth_service === Constants.SAML_SERVICE) && this.props.ldapPictureAttributeSet;
+        const lockedByAdmin = this.isFieldLockedByAdmin('picture');
+        let editor = null;
 
-        if (active) {
+        if (this.props.activeSection === 'picture') {
             let submit = null;
             let setDefault = null;
             let helpText = null;
             const imgSrc = Utils.imageURLForUser(user.id, user.last_picture_update);
 
-            if ((this.props.user.auth_service === Constants.LDAP_SERVICE || this.props.user.auth_service === Constants.SAML_SERVICE) && this.props.ldapPictureAttributeSet) {
+            if (handledExternally) {
                 helpText = (
                     <span>
                         <FormattedMessage
@@ -1745,7 +1806,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                         />
                     </span>
                 );
-            } else if (this.isFieldLockedByAdmin('picture')) {
+            } else if (lockedByAdmin) {
                 helpText = this.createFieldManagedByAdminMessage();
             } else {
                 submit = this.submitPicture;
@@ -1759,7 +1820,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                 );
             }
 
-            max = (
+            editor = (
                 <SettingPicture
                     title={formatMessage(holders.profilePicture)}
                     onSubmit={submit}
@@ -1776,43 +1837,20 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                     onFileChange={this.updatePicture}
                     submitActive={this.submitActive}
                     loadingPicture={this.state.loadingPicture}
+                    submitExtra={this.renderUnsavedChanges()}
                     helpText={helpText}
                 />
             );
         }
 
-        let minMessage: JSX.Element | string = formatMessage(holders.uploadImage);
-        if (this.props.isMobileView) {
-            minMessage = formatMessage(holders.uploadImageMobile);
-        }
-        if (user.last_picture_update > 0) {
-            minMessage = (
-                <FormattedMessage
-                    id='user.settings.general.imageUpdated'
-                    defaultMessage='Image last updated {date}'
-                    values={{
-                        date: (
-                            <FormattedDate
-                                value={new Date(user.last_picture_update)}
-                                day='2-digit'
-                                month='short'
-                                year='numeric'
-                            />
-                        ),
-                    }}
-                />
-            );
-        }
         return (
             <>
-                <SettingItem
-                    active={active}
+                <ProfileCard
+                    user={user}
+                    pictureLocked={handledExternally || lockedByAdmin}
+                    pictureEditor={editor}
                     areAllSectionsInactive={this.props.activeSection === ''}
-                    title={formatMessage(holders.profilePicture)}
-                    describe={minMessage}
-                    section={'picture'}
                     updateSection={this.updateSection}
-                    max={max}
                 />
                 <div
                     className='sr-only'
@@ -1861,47 +1899,32 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
         const pictureSection = this.createPictureSection();
 
         return (
-            <div
-                id='profileSettings'
-                aria-labelledby='profileButton'
-                role='tabpanel'
-            >
-                <SettingMobileHeader
-                    closeModal={this.props.closeModal}
-                    collapseModal={this.props.collapseModal}
-                    text={
+            <>
+                {pictureSection}
+                <SettingsGroup
+                    id='profileSettings'
+                    icon='icon-account-outline'
+                    title={
                         <FormattedMessage
-                            id='user.settings.modal.profile'
-                            defaultMessage='Profile Settings'
+                            id='user.settings.panel.details.title'
+                            defaultMessage='Profile details'
                         />
                     }
-                />
-                <div className='user-settings'>
-                    <SettingDesktopHeader
-                        id='generalSettingsTitle'
-                        text={
-                            <FormattedMessage
-                                id='user.settings.modal.profile'
-                                defaultMessage='Profile Settings'
-                            />
-                        }
-                    />
-                    <div className='divider-dark first'/>
+                    description={
+                        <FormattedMessage
+                            id='user.settings.panel.details.description'
+                            defaultMessage='Information shown on your profile'
+                        />
+                    }
+                >
                     {nameSection}
-                    <div className='divider-light'/>
                     {usernameSection}
-                    <div className='divider-light'/>
                     {nicknameSection}
-                    <div className='divider-light'/>
                     {positionSection}
-                    <div className='divider-light'/>
                     {emailSection}
-                    <div className='divider-light'/>
                     {customAttributeSection}
-                    {pictureSection}
-                    <div className='divider-dark'/>
-                </div>
-            </div>
+                </SettingsGroup>
+            </>
         );
     }
 }

@@ -1,0 +1,486 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+// Square corners for the settings and profile modals and their discard dialog. Avatars use --radius-full and stay round.
+.UserSettingsModal,
+.UserSettingsModal--sharp {
+    --radius-xs: 0;
+    --radius-s: 0;
+    --radius-m: 0;
+    --radius-l: 0;
+    --radius-xl: 0;
+
+    .modal-content,
+    .GenericModal__wrapper,
+    .a11y--focused:not(.Avatar) {
+        border-radius: 0;
+    }
+}
+
+.modal .settings-modal.UserSettingsModal {
+    &.UserSettingsModal--profile {
+        width: 728px;
+
+        .user-settings {
+            max-width: 620px;
+            margin: 0 auto;
+        }
+
+        // Labels sit above their inputs.
+        .settings-content .section-max .form-group {
+            margin: 0 0 12px;
+
+            > label,
+            > .as-bs-label,
+            > [class*='col-sm-'] {
+                width: 100%;
+                padding: 0;
+                float: none;
+                text-align: left;
+            }
+
+            > label,
+            > .as-bs-label {
+                margin-bottom: 6px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+        }
+    }
+
+    .settings-table .settings-content {
+        padding: 28px 24px 36px;
+    }
+
+    .user-settings {
+        min-height: 0;
+    }
+
+    // Tabs
+    .nav-pills__tab {
+        border-radius: 0;
+
+        &.active {
+            box-shadow: inset 2px 0 var(--button-bg);
+        }
+    }
+
+    .SettingsPanel__tabHeader {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+
+        h2 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+            line-height: 24px;
+        }
+
+        p {
+            margin: 0;
+            color: rgba(var(--center-channel-color-rgb), 0.75);
+            font-size: 12px;
+            line-height: 16px;
+        }
+    }
+
+    .SettingsPanel__group {
+        margin-top: 28px;
+
+        // Every setting in the group is turned off on this server.
+        &:has(> .SettingsPanel__rows:empty) {
+            display: none;
+        }
+    }
+
+    .SettingsPanel__card,
+    .SettingsPanel__rows {
+        border: 1px solid rgba(var(--center-channel-color-rgb), 0.16);
+        background: rgba(var(--center-channel-color-rgb), 0.04);
+    }
+
+    // Identity card
+    .SettingsPanel__card {
+        &::before {
+            display: block;
+            height: 54px;
+            background: linear-gradient(105deg, rgba(var(--button-bg-rgb), 0.28), rgba(var(--button-bg-rgb), 0.04));
+            content: '';
+        }
+    }
+
+    .SettingsPanel__identity {
+        display: flex;
+        align-items: flex-start;
+        padding: 10px 18px 16px;
+        gap: 14px;
+
+        .Avatar {
+            width: 72px;
+            height: 72px;
+            flex: none;
+            margin-top: -42px;
+            box-shadow: 0 0 0 4px var(--center-channel-bg);
+        }
+    }
+
+    .SettingsPanel__name {
+        min-width: 0;
+        flex: 1;
+        overflow-wrap: anywhere;
+
+        strong {
+            display: block;
+            font-size: 18px;
+            font-weight: 600;
+            line-height: 24px;
+        }
+
+        span {
+            color: rgba(var(--center-channel-color-rgb), 0.75);
+        }
+    }
+
+    .SettingsPanel__roles {
+        padding: 0 18px 16px;
+        margin: 0;
+        color: rgba(var(--center-channel-color-rgb), 0.75);
+        overflow-wrap: anywhere;
+
+        strong {
+            color: var(--center-channel-color);
+            font-weight: 600;
+        }
+
+        > * + *::before {
+            margin: 0 6px;
+            content: '·';
+        }
+    }
+
+    // Section headings
+    .SettingsPanel__groupHeader {
+        display: flex;
+        align-items: center;
+        margin-bottom: 12px;
+        gap: 12px;
+
+        > .icon {
+            display: flex;
+            width: 34px;
+            height: 34px;
+            flex: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(var(--center-channel-color-rgb), 0.08);
+            color: var(--link-color);
+            font-size: 18px;
+        }
+
+        h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            line-height: 24px;
+        }
+
+        p {
+            margin: 0;
+            color: rgba(var(--center-channel-color-rgb), 0.75);
+            font-size: 12px;
+            line-height: 16px;
+        }
+    }
+
+    // Closed rows
+    .SettingsPanel__rows > * + * {
+        border-top: 1px solid rgba(var(--center-channel-color-rgb), 0.16);
+    }
+
+    // Switches, and rows that a plugin draws itself
+    .SettingsPanel__rows > :not(.section-min, .section-max) {
+        padding: 14px 18px;
+    }
+
+    .section-toggle {
+        // Square switches. Radio buttons use the same variable and stay round.
+        --radius-pill: 0;
+
+        &:hover {
+            background: rgba(var(--center-channel-color-rgb), 0.04);
+        }
+
+        > label {
+            align-items: center;
+        }
+
+        .has-error {
+            display: block;
+            margin-top: 8px;
+            color: var(--error-text);
+            font-size: 12px;
+        }
+    }
+
+    .section-min {
+        display: grid;
+        align-items: center;
+        padding: 14px 18px;
+        border-radius: 0;
+        column-gap: 16px;
+        grid-template-columns: minmax(0, 1fr) auto;
+
+        &:hover {
+            background: rgba(var(--center-channel-color-rgb), 0.04);
+        }
+
+        &::before,
+        &::after {
+            display: none;
+        }
+
+        // What a disabled row shows instead of its button
+        .section-min__header > :not(.section-min__title) {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+        }
+    }
+
+    // The button spans both text lines, so its parent hands its children to the grid.
+    .section-min__header {
+        display: contents;
+    }
+
+    .section-min__title {
+        padding: 0;
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .section-min__describe {
+        grid-column: 1;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .section-min__edit {
+        flex: none;
+        padding: var(--spacing-xs) var(--spacing-l);
+        border: 1px solid rgba(var(--center-channel-color-rgb), 0.16);
+        margin: 0;
+        background: rgba(var(--center-channel-color-rgb), 0.08);
+        color: var(--center-channel-color);
+        font-size: var(--font-size-75);
+        font-weight: 600;
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        line-height: var(--line-height-75);
+        text-decoration: none;
+
+        --button-fg: var(--center-channel-color);
+
+        &:hover {
+            border-color: rgba(var(--center-channel-color-rgb), 0.48);
+        }
+
+        > .icon-pencil-outline {
+            display: none;
+        }
+
+        // Nothing to edit here, the button only opens the explanation.
+        &:has(.SettingsPanel__managed) {
+            padding-right: 0;
+            padding-left: 0;
+            border-color: transparent;
+            background: none;
+        }
+    }
+
+    .SettingsPanel__managed {
+        display: flex;
+        align-items: center;
+        color: rgba(var(--center-channel-color-rgb), 0.75);
+        font-weight: 400;
+        gap: 4px;
+        text-align: left;
+        white-space: normal;
+    }
+
+    // Open editors
+    .settings-content .section-max {
+        padding: 16px 18px;
+        background: none;
+
+        .section-title {
+            font-weight: 600;
+        }
+
+        .sectionContent,
+        .section-title + .col-sm-10 {
+            width: 100%;
+            padding: 14px 0 0;
+            margin: 0;
+        }
+
+        .Input_container .Input_fieldset,
+        .Input_container .Input,
+        .premade-themes svg,
+        [class*='-control'] {
+            border-radius: 0;
+        }
+    }
+
+    .setting-list-item:has(> .setting-list-item__buttons) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 8px;
+        gap: 8px;
+
+        // Still announced as a separator, but without its line and space
+        > hr {
+            height: 0;
+            flex-basis: 100%;
+            border: 0;
+            margin: 0;
+        }
+
+        > [role='alert'] {
+            flex-basis: 100%;
+            order: -1;
+        }
+
+        > .user-settings__submit-checkbox {
+            flex-basis: 100%;
+            margin-bottom: 0;
+        }
+    }
+
+    .setting-list-item__buttons {
+        margin-left: auto;
+    }
+
+    .SettingsPanel__unsaved {
+        color: var(--link-color);
+        font-size: 12px;
+    }
+
+    .SettingsPanel__twoColumns .setting-list-item:first-child {
+        display: grid;
+        column-gap: 12px;
+        grid-template-columns: 1fr 1fr;
+
+        > .setting-list__hint {
+            grid-column: 1 / -1;
+        }
+    }
+
+    .SettingsPanel__card .section-max {
+        border-top: 1px solid rgba(var(--center-channel-color-rgb), 0.16);
+    }
+
+    .SettingsPanel__links {
+        display: flex;
+        flex-wrap: wrap;
+        margin-top: 18px;
+        gap: 12px 24px;
+
+        .security-links {
+            margin: 0;
+            font-weight: 600;
+        }
+
+        .danger {
+            flex-basis: 100%;
+        }
+    }
+
+    @media screen and (max-width: 768px) {
+        width: 100%;
+
+        // The tabs move above the content and scroll on their own.
+        .GenericModal__body > div {
+            min-width: 0;
+        }
+
+        .settings-table {
+            flex-direction: column;
+        }
+
+        .settings-table .settings-links {
+            width: 100%;
+            flex: none;
+            padding: 8px 12px;
+            border-right: 0;
+            border-bottom: 1px solid rgba(var(--center-channel-color-rgb), 0.16);
+        }
+
+        .nav-pills,
+        .nav-pills > [role='group'] {
+            display: flex;
+        }
+
+        .nav-pills hr,
+        .nav-pills .header {
+            display: none;
+        }
+
+        .settings-table .nav-pills__tab {
+            width: auto;
+            height: 40px;
+            flex: none;
+            margin: 0;
+            white-space: nowrap;
+
+            &.active {
+                box-shadow: inset 0 -2px var(--button-bg);
+            }
+        }
+
+        // Named in full to outrank the 90vh limit of the shared modal.
+        &.GenericModal.GenericModal__compassDesign .modal-content {
+            max-height: none;
+        }
+
+        .GenericModal__wrapper {
+            height: 100%;
+            max-height: none;
+
+            .modal-body {
+                min-height: 0;
+                max-height: none;
+                flex: 1;
+            }
+        }
+
+        .settings-table .settings-content {
+            padding: 20px 16px 32px;
+        }
+    }
+
+    @media screen and (max-width: 480px) {
+        .nav-pills__tab .icon {
+            display: none;
+        }
+
+        // The picture button moves below the name.
+        .SettingsPanel__identity {
+            flex-wrap: wrap;
+        }
+
+        .SettingsPanel__name {
+            flex-basis: calc(100% - 86px);
+        }
+
+        .SettingsPanel__managed {
+            max-width: 140px;
+        }
+
+        .SettingsPanel__twoColumns .setting-list-item:first-child {
+            grid-template-columns: 1fr;
+        }
+    }
+}

@@ -1,11 +1,13 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import {screen} from '@testing-library/react';
+import {screen, waitFor} from '@testing-library/react';
 import type {ComponentProps} from 'react';
 import React from 'react';
 
 import type {DeepPartial} from '@mattermost/types/utilities';
+
+import {Client4} from 'mattermost-redux/client';
 
 import mergeObjects from 'packages/mattermost-redux/test/merge_objects';
 import {renderWithContext, userEvent} from 'tests/react_testing_utils';
@@ -46,6 +48,7 @@ jest.mock('utils/url', () => ({
 }));
 
 jest.mock('utils/utils', () => ({
+    ...jest.requireActual('utils/utils'),
     getDisplayName: jest.fn(() => 'Test User'),
 }));
 
@@ -183,30 +186,37 @@ describe('tabs are properly rendered', () => {
 
         expect(screen.queryByText(uiName1)).toBeInTheDocument();
         expect(screen.queryByText(uiName2)).toBeInTheDocument();
-        expect(screen.queryAllByText('plugin B Settings')).toHaveLength(2);
+        expect(screen.getByRole('heading', {name: 'plugin B Settings'})).toBeInTheDocument();
         expect(screen.queryByText('plugin A Settings')).not.toBeInTheDocument();
     });
 });
 
-describe('collapsing the settings pane on mobile', () => {
-    it('hides the settings pane and clears the active tab', async () => {
+describe('settings editors', () => {
+    it('keeps the tabs visible after one is selected', async () => {
         renderWithContext(<UserSettingsModal {...baseProps}/>, baseState);
 
-        const modalDialog = document.querySelector('.settings-modal');
-        expect(modalDialog).toBeInTheDocument();
-        expect(modalDialog).not.toHaveClass('display--content');
-
-        // Selecting a tab shows the settings pane over the tab list on mobile
         await userEvent.click(screen.getByRole('tab', {name: 'display'}));
 
-        expect(modalDialog).toHaveClass('display--content');
         expect(screen.getByRole('tab', {name: 'display'})).toHaveAttribute('aria-selected', 'true');
+        expect(document.querySelector('.settings-modal')).not.toHaveClass('display--content');
+    });
 
-        // Pressing back collapses the settings pane to show the tab list again
-        await userEvent.click(screen.getByRole('button', {name: 'Collapse Icon'}));
+    it('asks before another tab replaces unsaved changes', async () => {
+        renderWithContext(<UserSettingsModal {...baseProps}/>, baseState);
 
-        expect(modalDialog).not.toHaveClass('display--content');
-        expect(screen.getByRole('tab', {name: 'display'})).toHaveAttribute('aria-selected', 'false');
+        await userEvent.click(screen.getByRole('tab', {name: 'display'}));
+        await userEvent.click(document.getElementById('clockEdit')!);
+        await userEvent.click(document.getElementById('clockFormatB')!);
+        expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+
+        await userEvent.click(document.getElementById('sidebarButton')!);
+        expect(await screen.findByText('Discard Changes?')).toBeInTheDocument();
+        await userEvent.click(document.getElementById('cancelModalButton')!);
+        expect(document.getElementById('clockFormatB')).toBeChecked();
+
+        await userEvent.click(document.getElementById('sidebarButton')!);
+        await userEvent.click(await screen.findByRole('button', {name: 'Yes, Discard'}));
+        expect(document.getElementById('sidebarSettings')).toBeInTheDocument();
     });
 });
 
@@ -330,5 +340,104 @@ describe('plugin tabs use the correct icon', () => {
         expect(element).toBeInTheDocument();
         expect(element!.nodeName).toBe('I');
         expect(element?.className).toBe('icon icon-phone-in-talk');
+    });
+});
+
+describe('profile panel', () => {
+    const renderPanel = (user = TestHelper.getUserMock({id: 'id', auth_service: '', nickname: 'old'})) => renderWithContext(
+        <UserSettingsModal
+            {...baseProps}
+            isContentProductSettings={false}
+        />,
+        mergeObjects(baseState, {entities: {users: {profiles: {id: user}}}}),
+    );
+    const editButton = (section: string) => document.getElementById(`${section}Edit`)!;
+
+    // By id, because the panel is hidden from roles while the discard dialog fades out.
+    const nicknameInput = () => document.getElementById('nickname');
+
+    it('shows profile details and security together, without tabs', () => {
+        renderPanel();
+
+        expect(screen.getByRole('region', {name: 'Profile details'})).toContainElement(editButton('name'));
+        expect(screen.getByRole('region', {name: 'Security'})).toContainElement(editButton('password'));
+        expect(editButton('picture')).toHaveTextContent('Change picture');
+        expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    });
+
+    it('asks before another section replaces unsaved changes, and keeps them when the user stays', async () => {
+        renderPanel();
+
+        await userEvent.click(editButton('nickname'));
+        expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+        await userEvent.type(nicknameInput()!, 'er');
+        expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+
+        await userEvent.click(editButton('password'));
+        expect(await screen.findByText('Discard Changes?')).toBeInTheDocument();
+        await userEvent.click(document.getElementById('cancelModalButton')!);
+        expect(nicknameInput()).toHaveValue('older');
+
+        await userEvent.click(editButton('password'));
+        await userEvent.click(await screen.findByRole('button', {name: 'Yes, Discard'}));
+        expect(nicknameInput()).not.toBeInTheDocument();
+        expect(screen.getByLabelText('New Password')).toBeInTheDocument();
+
+        // The discarded draft is gone.
+        await userEvent.click(editButton('nickname'));
+        expect(nicknameInput()).toHaveValue('old');
+    });
+
+    it('discards without asking on Cancel, but asks when the modal is closed', async () => {
+        renderPanel();
+
+        await userEvent.click(editButton('nickname'));
+        await userEvent.type(nicknameInput()!, 'er');
+        await userEvent.click(screen.getByRole('button', {name: 'Cancel'}));
+        expect(screen.queryByText('Discard Changes?')).not.toBeInTheDocument();
+        expect(nicknameInput()).not.toBeInTheDocument();
+
+        await userEvent.click(editButton('nickname'));
+        expect(nicknameInput()).toHaveValue('old');
+        await userEvent.type(nicknameInput()!, 'er');
+        await userEvent.click(screen.getByRole('button', {name: 'Close'}));
+        expect(await screen.findByText('Discard Changes?')).toBeInTheDocument();
+        expect(nicknameInput()).toHaveValue('older');
+    });
+
+    it('asks before a profile section replaces a typed password, then forgets it', async () => {
+        renderPanel();
+
+        await userEvent.click(editButton('password'));
+        await userEvent.type(screen.getByLabelText('Current Password'), 'secret');
+        await userEvent.click(editButton('nickname'));
+        await userEvent.click(await screen.findByRole('button', {name: 'Yes, Discard'}));
+
+        await userEvent.click(editButton('password'));
+        expect(screen.getByLabelText('Current Password')).toHaveValue('');
+    });
+
+    it('switches sections and saves without asking when there is nothing to lose', async () => {
+        const user = TestHelper.getUserMock({id: 'id', auth_service: '', nickname: 'old'});
+        const patchMe = jest.spyOn(Client4, 'patchMe').mockResolvedValue({...user, nickname: 'older'});
+        renderPanel(user);
+
+        await userEvent.click(editButton('username'));
+        await userEvent.click(editButton('nickname'));
+        await userEvent.type(nicknameInput()!, 'er');
+        await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+
+        await waitFor(() => expect(document.getElementById('nicknameDesc')).toHaveTextContent('older'));
+        expect(patchMe).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText('Discard Changes?')).not.toBeInTheDocument();
+    });
+
+    it('marks fields that the login provider manages', () => {
+        renderPanel(TestHelper.getUserMock({id: 'id', auth_service: 'gitlab'}));
+
+        for (const section of ['name', 'username', 'email', 'password']) {
+            expect(editButton(section)).toHaveTextContent('Managed by your organization');
+        }
+        expect(editButton('nickname')).toHaveTextContent('Edit');
     });
 });

@@ -52,10 +52,6 @@ test(
         await page.keyboard.press('Tab');
         await pw.toBeFocusedWithFocusVisible(notificationsSettings.emailEditButton);
 
-        // # Press Tab to move focus to Auto-follow threads on channel-wide mentions button
-        await page.keyboard.press('Tab');
-        await pw.toBeFocusedWithFocusVisible(notificationsSettings.channelMentionAutoFollowEditButton);
-
         // # Press Tab to move focus to Keywords that trigger notifications button
         await page.keyboard.press('Tab');
         await pw.toBeFocusedWithFocusVisible(notificationsSettings.keywordsTriggerNotificationsEditButton);
@@ -63,6 +59,10 @@ test(
         // # Press Tab to move focus to Keywords that get highlighted (without notifications) button
         await page.keyboard.press('Tab');
         await pw.toBeFocusedWithFocusVisible(notificationsSettings.keywordsGetHighlightedEditButton);
+
+        // # Press Tab to move focus to Auto-follow threads on channel-wide mentions button
+        await page.keyboard.press('Tab');
+        await pw.toBeFocusedWithFocusVisible(notificationsSettings.channelMentionAutoFollowEditButton);
 
         // # Press Tab to move focus to Send a test notification button
         await page.keyboard.press('Tab');
@@ -101,30 +101,28 @@ test(
         // * Verify aria snapshot of Notifications settings tab
         await expect(settingsModal.notificationsSettings.container).toMatchAriaSnapshot(`
           - tabpanel "notifications":
-            - heading "Notifications" [level=3]
+            - heading "Notifications" [level=2]
             - link "Learn more about notifications":
               - /url: https://mattermost.com/pl/about-notifications?utm_source=mattermost&utm_medium=in-product&utm_content=user_settings_notifications&uid=${user.id}&sid=${clientConfig.DiagnosticId}&edition=enterprise&server_version=${clientConfig.Version}
-            - heading "Desktop and mobile notifications Permission required" [level=4]:
-              - text: ""
-              - img
-              - text: ""
-            - button "Desktop and mobile notifications Permission required Edit"
-            - text: Mentions, direct messages, and group messages
-            - heading "Desktop notification sounds" [level=4]
-            - button "Desktop notification sounds Edit"
-            - text: "\\"Bing\\" for messages"
-            - heading "Email notifications" [level=4]
-            - button "Email notifications Edit"
-            - text: "On"
-            - heading "Auto-follow threads on channel-wide mentions" [level=4]
-            - button "Auto-follow threads on channel-wide mentions Edit"
-            - text: "On"
-            - heading "Keywords that trigger notifications" [level=4]
-            - button "Keywords that trigger notifications Edit"
-            - text: "\\"@${user.username}\\", \\"@channel\\", \\"@all\\", \\"@here\\""
-            - heading "Keywords that get highlighted (without notifications)" [level=4]
-            - button "Keywords that get highlighted (without notifications) Edit"
-            - text: None
+            - region "Delivery":
+              - heading "Delivery" [level=3]
+              - button "Desktop and mobile notifications Permission required Edit"
+              - text: Mentions, direct messages, and group messages
+              - heading "Desktop notification sounds" [level=4]
+              - button "Desktop notification sounds Edit"
+              - text: "\\"Bing\\" for messages"
+              - heading "Email notifications" [level=4]
+              - button "Email notifications Edit"
+              - text: "On"
+            - region "Mentions and replies":
+              - heading "Mentions and replies" [level=3]
+              - heading "Keywords that trigger notifications" [level=4]
+              - button "Keywords that trigger notifications Edit"
+              - text: "\\"@${user.username}\\", \\"@channel\\", \\"@all\\", \\"@here\\""
+              - heading "Keywords that get highlighted (without notifications)" [level=4]
+              - button "Keywords that get highlighted (without notifications) Edit"
+              - text: None
+              - switch "Auto-follow threads on channel-wide mentions"
             - heading "Troubleshooting notifications" [level=4]
             - text: Not receiving notifications? Start by sending a test notification to all your devices to check if they’re working as expected. If issues persist, explore ways to solve them with troubleshooting steps.
             - button "Send a test notification"

@@ -24,6 +24,9 @@ export type Props = {
     pluginTabs?: Tab[];
     updateTab: (name: string) => void;
     isMobileView: boolean;
+
+    /** On mobile, keep the tabs beside the content instead of swapping them for it. */
+    tabsStayVisibleOnMobile?: boolean;
 };
 
 export function normalizePluginIcon(icon?: string, basePath = ''): Tab['icon'] {
@@ -62,7 +65,9 @@ export default class SettingsSidebar extends React.PureComponent<Props> {
     public handleClick = (tab: Tab, e: React.MouseEvent) => {
         e.preventDefault();
         this.props.updateTab(tab.name);
-        (e.target as Element).closest('.settings-modal')?.classList.add('display--content');
+        if (!this.props.tabsStayVisibleOnMobile) {
+            (e.target as Element).closest('.settings-modal')?.classList.add('display--content');
+        }
     };
 
     public handleKeyDown = (tab: Tab, e: React.KeyboardEvent) => {

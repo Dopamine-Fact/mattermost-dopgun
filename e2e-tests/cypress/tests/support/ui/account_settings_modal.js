@@ -11,8 +11,8 @@ Cypress.Commands.add('uiOpenProfileModal', (section = '') => {
         return profileSettingsModal();
     }
 
-    // # Click on a particular section
-    cy.findByRoleExtended('tab', {name: section}).should('be.visible').click();
+    // # Scroll to a particular section, both are in the same panel
+    cy.get(section === 'Security' ? '#securitySettings' : '#profileSettings').scrollIntoView();
 
     return profileSettingsModal();
 });

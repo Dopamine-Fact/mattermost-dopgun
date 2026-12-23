@@ -9,6 +9,7 @@ import {Checkbox} from '@mattermost/compass-ui/components/checkbox';
 
 import LocalizedPlaceholderTextarea from 'components/localized_placeholder_textarea';
 import SettingItemMax from 'components/setting_item_max';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 
 const MESSAGE_MAX_LENGTH = 200;
 
@@ -19,6 +20,7 @@ type Props = {
     setParentState: (key: string, value: string | boolean) => void;
     submit: () => void;
     saving: boolean;
+    unsaved?: boolean;
     error?: string;
 };
 
@@ -111,6 +113,7 @@ export default class ManageAutoResponder extends React.PureComponent<Props> {
                 shiftEnter={true}
                 submit={this.props.submit}
                 saving={this.props.saving}
+                submitExtra={<UnsavedChanges when={this.props.unsaved}/>}
                 inputs={inputs}
                 updateSection={this.props.updateSection}
             />

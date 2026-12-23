@@ -41,6 +41,11 @@ type Props = {
      * Replacement in place of edit button when the setting (in collapsed mode) is disabled
      */
     collapsedEditButtonWhenDisabled?: ReactNode;
+
+    /**
+     * Replacement for the default "Edit" content of the edit button
+     */
+    editLabel?: ReactNode;
 };
 
 const SettingItem = ({
@@ -53,6 +58,7 @@ const SettingItem = ({
     isDisabled,
     describe,
     collapsedEditButtonWhenDisabled,
+    editLabel,
 }: Props) => {
     const minRef = useRef<SettingItemMinComponent>(null);
 
@@ -77,6 +83,7 @@ const SettingItem = ({
             section={section}
             isDisabled={isDisabled}
             collapsedEditButtonWhenDisabled={collapsedEditButtonWhenDisabled}
+            editLabel={editLabel}
         />
     );
 };

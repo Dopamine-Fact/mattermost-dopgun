@@ -11,21 +11,16 @@ import type {PluginConfiguration} from 'types/plugins/user_settings';
 import PluginAction from './plugin_action';
 import PluginSetting from './plugin_setting';
 
-import SettingDesktopHeader from '../headers/setting_desktop_header';
-import SettingMobileHeader from '../headers/setting_mobile_header';
+import {SettingsGroup, TabHeader} from '../settings_panel';
 
 type Props = {
     updateSection: (section: string) => void;
     activeSection: string;
-    closeModal: () => void;
-    collapseModal: () => void;
     settings: PluginConfiguration;
 };
 
 const PluginTab = ({
     activeSection,
-    closeModal,
-    collapseModal,
     settings,
     updateSection,
 }: Props) => {
@@ -42,46 +37,40 @@ const PluginTab = ({
             aria-labelledby={`${settings.id}Button`}
             role='tabpanel'
         >
-            <SettingMobileHeader
-                closeModal={closeModal}
-                collapseModal={collapseModal}
-                text={headerText}
-            />
             <div className='user-settings'>
-                <SettingDesktopHeader text={headerText}/>
+                <TabHeader title={headerText}/>
                 <PluginAction action={settings.action}/>
-                <div className='divider-dark first'/>
-                {settings.sections.map((v) => {
-                    let sectionEl;
-                    if ('component' in v) {
-                        const CustomComponent = v.component;
-                        sectionEl = (
-                            <PluggableErrorBoundary
-                                pluginId={settings.id}
-                            >
-                                <CustomComponent/>
-                            </PluggableErrorBoundary>
-                        );
-                    } else {
-                        sectionEl = (
-                            <PluginSetting
-                                pluginId={settings.id}
-                                activeSection={activeSection}
-                                section={v}
-                                updateSection={updateSection}
-                            />
-                        );
-                    }
+                <SettingsGroup id={`${settings.id}Sections`}>
+                    {settings.sections.map((v) => {
+                        let sectionEl;
+                        if ('component' in v) {
+                            const CustomComponent = v.component;
+                            sectionEl = (
+                                <PluggableErrorBoundary
+                                    pluginId={settings.id}
+                                >
+                                    <CustomComponent/>
+                                </PluggableErrorBoundary>
+                            );
+                        } else {
+                            sectionEl = (
+                                <PluginSetting
+                                    pluginId={settings.id}
+                                    activeSection={activeSection}
+                                    section={v}
+                                    updateSection={updateSection}
+                                />
+                            );
+                        }
 
-                    return (
-                        <React.Fragment key={v.title}>
-                            {sectionEl}
-                            <div className='divider-light'/>
-                        </React.Fragment>
-                    );
-                },
-                )}
-                <div className='divider-dark'/>
+                        return (
+                            <React.Fragment key={v.title}>
+                                {sectionEl}
+                            </React.Fragment>
+                        );
+                    },
+                    )}
+                </SettingsGroup>
             </div>
         </div>
     );

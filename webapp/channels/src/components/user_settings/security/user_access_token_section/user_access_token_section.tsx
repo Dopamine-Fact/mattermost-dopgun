@@ -557,8 +557,8 @@ class UserAccessTokenSection extends React.PureComponent<Props, State> {
         if (!this.props.active) {
             const describe = (
                 <FormattedMessage
-                    id='user.settings.tokens.clickToEdit'
-                    defaultMessage="Click 'Edit' to manage your personal access tokens"
+                    id='user.settings.tokens.summary'
+                    defaultMessage='Manage tokens used to access your account'
                 />
             );
 
@@ -572,6 +572,12 @@ class UserAccessTokenSection extends React.PureComponent<Props, State> {
                     }
                     describe={describe}
                     section={SECTION_TOKENS}
+                    editLabel={
+                        <FormattedMessage
+                            id='user.settings.security.manage'
+                            defaultMessage='Manage'
+                        />
+                    }
                     updateSection={this.props.updateSection}
                     ref={this.minRef}
                 />

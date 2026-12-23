@@ -16,6 +16,7 @@ import SettingItemMin from 'components/setting_item_min';
 import type SettingItemMinComponent from 'components/setting_item_min';
 import NotificationPermissionSectionNotice from 'components/user_settings/notifications/desktop_and_mobile_notification_setting/notification_permission_section_notice';
 import NotificationPermissionTitleTag from 'components/user_settings/notifications/desktop_and_mobile_notification_setting/notification_permission_title_tag';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 import {getOptionLabel, type SelectOption} from 'components/widgets/modals/components/react_select_item';
 
 import Constants, {NotificationLevels, UserSettingsNotificationSections} from 'utils/constants';
@@ -27,7 +28,7 @@ export type Props = {
     active: boolean;
     updateSection: (section: string) => void;
     onSubmit: () => void;
-    onCancel: () => void;
+    unsaved?: boolean;
     saving: boolean;
     error: string;
     setParentState: (key: string, value: string | boolean) => void;
@@ -46,7 +47,7 @@ function DesktopAndMobileNotificationSettings({
     active,
     updateSection,
     onSubmit,
-    onCancel,
+    unsaved,
     saving,
     error,
     setParentState,
@@ -293,15 +294,6 @@ function DesktopAndMobileNotificationSettings({
         handleChangeForTriggerMobileNotificationsSelect,
     ]);
 
-    function handleChangeForMaxSection(section: string) {
-        updateSection(section);
-    }
-
-    function handleChangeForMinSection(section: string) {
-        updateSection(section);
-        onCancel();
-    }
-
     if (active) {
         return (
             <SettingItemMax
@@ -314,8 +306,9 @@ function DesktopAndMobileNotificationSettings({
                 inputs={maximizedSettingsInputs}
                 submit={onSubmit}
                 saving={saving}
+                submitExtra={<UnsavedChanges when={unsaved}/>}
                 serverError={error}
-                updateSection={handleChangeForMaxSection}
+                updateSection={updateSection}
                 extraContentBeforeSettingList={<NotificationPermissionSectionNotice/>}
             />
         );
@@ -335,7 +328,7 @@ function DesktopAndMobileNotificationSettings({
             }
             describe={getCollapsedText(desktopActivity, pushActivity)}
             section={UserSettingsNotificationSections.DESKTOP_AND_MOBILE}
-            updateSection={handleChangeForMinSection}
+            updateSection={updateSection}
         />
     );
 }

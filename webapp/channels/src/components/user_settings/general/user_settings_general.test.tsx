@@ -15,6 +15,8 @@ import {TestHelper} from 'utils/test_helper';
 
 import UserSettingsGeneral, {UserSettingsGeneralTab} from './user_settings_general';
 
+import {SetRequireConfirmContext} from '../settings_panel';
+
 jest.mock('components/property_fields/graph/page_all_access_control_field_options', () => ({
     ...jest.requireActual('components/property_fields/graph/page_all_access_control_field_options'),
 
@@ -50,8 +52,6 @@ describe('components/user_settings/general/UserSettingsGeneral', () => {
         updateSection: jest.fn(),
         updateTab: jest.fn(),
         activeSection: '',
-        closeModal: jest.fn(),
-        collapseModal: jest.fn(),
         isMobileView: false,
         customProfileAttributeFields: [],
         actions: {
@@ -140,16 +140,22 @@ describe('components/user_settings/general/UserSettingsGeneral', () => {
 
     test('submitPicture() should have called uploadProfileImage', async () => {
         const uploadProfileImage = jest.fn(() => Promise.resolve({data: true}));
-        const props = {...requiredProps, actions: {...requiredProps.actions, uploadProfileImage}};
+        const updateSection = jest.fn();
+        const props = {...requiredProps, updateSection, actions: {...requiredProps.actions, uploadProfileImage}};
         const ref = React.createRef<UserSettingsGeneralTab>();
-        renderWithContext(
+        const {rerender} = renderWithContext(
             <UserSettingsGeneralTab
                 {...props}
+                activeSection='picture'
                 ref={ref}
             />,
         );
 
-        const mockFile = {type: 'image/jpeg', size: requiredProps.maxFileSize};
+        // jsdom has no object URLs, which the open picture editor uses for its preview.
+        URL.createObjectURL = jest.fn(() => 'blob:preview');
+        URL.revokeObjectURL = jest.fn();
+
+        const mockFile = new File(['picture'], 'picture.jpg', {type: 'image/jpeg'});
         const event: any = {target: {files: [mockFile]}};
 
         act(() => {
@@ -166,11 +172,18 @@ describe('components/user_settings/general/UserSettingsGeneral', () => {
         expect(uploadProfileImage).toHaveBeenCalledTimes(1);
         expect(uploadProfileImage).toHaveBeenCalledWith(requiredProps.user.id, mockFile);
 
+        expect(updateSection).toHaveBeenCalledTimes(1);
+        expect(updateSection).toHaveBeenCalledWith('');
+
+        rerender(
+            <UserSettingsGeneralTab
+                {...props}
+                activeSection=''
+                ref={ref}
+            />,
+        );
         expect(ref.current!.state.pictureFile).toBe(null);
         expect(ref.current!.submitActive).toBe(false);
-
-        expect(requiredProps.updateSection).toHaveBeenCalledTimes(1);
-        expect(requiredProps.updateSection).toHaveBeenCalledWith('');
     });
 
     test('should not show position input field when LDAP or SAML position attribute is set', () => {
@@ -472,6 +485,28 @@ describe('components/user_settings/general/UserSettingsGeneral', () => {
         const selections = screen.getByRole('toolbar', {name: 'Test Attribute selections'});
         expect(within(selections).getByText('Option 2')).toBeInTheDocument();
         expect(within(selections).queryByText('Option 1')).not.toBeInTheDocument();
+    });
+
+    test('stops asking about unsaved changes when the edited attribute is deleted', async () => {
+        const setRequireConfirm = jest.fn();
+        const renderWith = (fields: UserPropertyField[]) => (
+            <SetRequireConfirmContext.Provider value={setRequireConfirm}>
+                <UserSettingsGeneral
+                    {...requiredProps}
+                    enableCustomProfileAttributes={true}
+                    user={{...user, custom_profile_attributes: {field1: 'Blue'}}}
+                    customProfileAttributeFields={fields}
+                    activeSection='customAttribute_field1'
+                />
+            </SetRequireConfirmContext.Provider>
+        );
+        const {rerender} = renderWithContext(renderWith([customProfileAttribute]));
+
+        await userEvent.type(screen.getByRole('textbox', {name: 'Test Attribute'}), 'ish');
+        expect(setRequireConfirm).toHaveBeenLastCalledWith(true);
+
+        rerender(renderWith([]));
+        expect(setRequireConfirm).toHaveBeenLastCalledWith(false);
     });
 
     test('submitAttribute() should have called saveCustomProfileAttribute', async () => {

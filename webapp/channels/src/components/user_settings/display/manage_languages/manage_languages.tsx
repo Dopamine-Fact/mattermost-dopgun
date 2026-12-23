@@ -12,6 +12,7 @@ import type {UserProfile} from '@mattermost/types/users';
 import type {ActionResult} from 'mattermost-redux/types/actions';
 
 import SettingItemMax from 'components/setting_item_max';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 
 import type {Language} from 'i18n/i18n';
 import Constants from 'utils/constants';
@@ -265,6 +266,7 @@ export class ManageLanguage extends React.PureComponent<Props, State> {
                 }
                 submit={this.changeLanguage}
                 saving={this.state.isSaving}
+                submitExtra={<UnsavedChanges when={!this.state.isSaving && this.state.locale !== this.props.locale}/>}
                 inputs={[input]}
                 updateSection={this.props.updateSection}
                 disableEnterSubmit={true}

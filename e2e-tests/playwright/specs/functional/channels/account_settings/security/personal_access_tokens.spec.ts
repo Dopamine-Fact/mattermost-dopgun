@@ -56,7 +56,6 @@ async function openTokensSection(page: Page): Promise<Locator> {
     const profileModal = page.getByRole('dialog', {name: 'Profile'});
     await expect(profileModal).toBeVisible();
 
-    await profileModal.getByRole('tab', {name: 'Security'}).click();
     await profileModal.locator('#tokensEdit').click();
 
     return profileModal;

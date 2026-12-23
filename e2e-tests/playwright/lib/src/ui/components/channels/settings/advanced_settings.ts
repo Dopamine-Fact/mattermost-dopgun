@@ -22,7 +22,7 @@ export default class AdvancedSettings {
     constructor(container: Locator) {
         this.container = container;
 
-        this.title = container.getByRole('heading', {name: 'Advanced Settings', exact: true});
+        this.title = container.getByRole('heading', {name: 'Advanced', exact: true});
         this.expandedSection = container.locator(this.expandedSectionId);
 
         // Edit buttons for each setting section

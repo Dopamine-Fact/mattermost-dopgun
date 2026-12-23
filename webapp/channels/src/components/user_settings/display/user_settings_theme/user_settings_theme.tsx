@@ -1,6 +1,7 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
+import deepEqual from 'fast-deep-equal';
 import React from 'react';
 import type {RefObject} from 'react';
 import {FormattedMessage} from 'react-intl';
@@ -14,6 +15,7 @@ import ExternalLink from 'components/external_link';
 import SettingItemMax from 'components/setting_item_max';
 import SettingItemMin from 'components/setting_item_min';
 import type SettingItemMinComponent from 'components/setting_item_min';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 
 import {Constants} from 'utils/constants';
 import {applyTheme} from 'utils/utils';
@@ -29,7 +31,6 @@ type Props = {
     selected: boolean;
     areAllSectionsInactive: boolean;
     updateSection: (section: string) => void;
-    setRequireConfirm?: (requireConfirm: boolean) => void;
     allowCustomThemes: boolean;
     showAllTeamsCheckbox: boolean;
     applyToAllTeams: boolean;
@@ -111,27 +112,12 @@ export default class ThemeSetting extends React.PureComponent<Props, State> {
             await this.props.actions.deleteTeamSpecificThemes();
         }
 
-        this.props.setRequireConfirm?.(false);
         this.originalTheme = Object.assign({}, this.state.theme);
         this.props.updateSection('');
         this.setState({isSaving: false});
     };
 
     updateTheme = (theme: Theme): void => {
-        let themeChanged = this.state.theme.length === theme.length;
-        if (!themeChanged) {
-            for (const field in theme) {
-                if (Object.hasOwn(theme, field)) {
-                    if (this.state.theme[field] !== theme[field]) {
-                        themeChanged = true;
-                        break;
-                    }
-                }
-            }
-        }
-
-        this.props.setRequireConfirm?.(themeChanged);
-
         this.setState({theme});
         applyTheme(theme);
     };
@@ -144,8 +130,6 @@ export default class ThemeSetting extends React.PureComponent<Props, State> {
         this.setState(state);
 
         applyTheme(state.theme);
-
-        this.props.setRequireConfirm?.(false);
     };
 
     handleUpdateSection = (section: string): void => this.props.updateSection(section);
@@ -278,7 +262,12 @@ export default class ThemeSetting extends React.PureComponent<Props, State> {
                             </div>
                         </fieldset>
                     }
-                    submitExtra={allTeamsCheckbox}
+                    submitExtra={
+                        <>
+                            {allTeamsCheckbox}
+                            <UnsavedChanges when={!this.state.isSaving && !deepEqual(this.state.theme, this.getStateFromProps().theme)}/>
+                        </>
+                    }
                     submit={this.submitTheme}
                     disableEnterSubmit={true}
                     saving={this.state.isSaving}

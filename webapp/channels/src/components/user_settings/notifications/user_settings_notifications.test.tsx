@@ -4,7 +4,7 @@
 import React from 'react';
 import {type IntlShape} from 'react-intl';
 
-import {renderWithContext, screen} from 'tests/react_testing_utils';
+import {renderWithContext, screen, userEvent} from 'tests/react_testing_utils';
 import {NotificationLevels} from 'utils/constants';
 import {TestHelper} from 'utils/test_helper';
 
@@ -19,7 +19,6 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
         updateSection: jest.fn(),
         activeSection: '',
         closeModal: jest.fn(),
-        collapseModal: jest.fn(),
         updateMe: jest.fn(() => Promise.resolve({})),
         patchUser: jest.fn(() => Promise.resolve({})),
         isCollapsedThreadsEnabled: true,
@@ -37,6 +36,24 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
         renderWithContext(<UserSettingsNotifications {...props}/>);
 
         expect(screen.getByText('Reply notifications')).toBeInTheDocument();
+    });
+
+    test('saves auto-follow as soon as it is switched and keeps the other notification settings', async () => {
+        const updateMe = jest.fn(() => Promise.resolve({}));
+        const user = TestHelper.getUserMock({id: 'user_id'});
+        renderWithContext(
+            <UserSettingsNotifications
+                {...defaultProps}
+                user={user}
+                updateMe={updateMe}
+            />,
+        );
+
+        const toggle = screen.getByRole('switch', {name: 'Auto-follow threads on channel-wide mentions'});
+        expect(toggle).toBeChecked();
+        await userEvent.click(toggle);
+
+        expect(updateMe).toHaveBeenCalledWith({notify_props: {...user.notify_props, channel_mention_auto_follow_threads: 'false'}});
     });
 });
 

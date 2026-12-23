@@ -34,7 +34,7 @@ describe('Settings > Display > Channel Display Mode', () => {
         cy.get('#displayButton').click();
 
         // * Check that it changed into the Display section
-        cy.get('#displaySettingsTitle').should('contain', 'Display Settings');
+        cy.get('#displaySettingsTitle').should('contain', 'Display');
 
         // # Scroll up to bring Channel Display setting in viewable area.
         cy.get('#channel_display_modeTitle').scrollIntoView();

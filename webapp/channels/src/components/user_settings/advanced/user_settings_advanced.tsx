@@ -1,6 +1,7 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
+import deepEqual from 'fast-deep-equal';
 import React from 'react';
 import type {JSX, ReactNode} from 'react';
 import {FormattedMessage, defineMessages} from 'react-intl';
@@ -23,8 +24,7 @@ import JoinLeaveSection from './join_leave_section';
 import PerformanceDebuggingSection from './performance_debugging_section';
 import WysiwygEditorSection from './wysiwyg_editor_section';
 
-import SettingDesktopHeader from '../headers/setting_desktop_header';
-import SettingMobileHeader from '../headers/setting_mobile_header';
+import {SettingToggle, SettingsGroup, TabHeader, UnsavedChanges} from '../settings_panel';
 
 import type {PropsFromRedux} from './index';
 
@@ -32,9 +32,6 @@ type Settings = {
     [key: string]: string | undefined;
     send_on_ctrl_enter: Props['sendOnCtrlEnter'];
     code_block_ctrl_enter: Props['codeBlockOnCtrlEnter'];
-    formatting: Props['formatting'];
-    join_leave: Props['joinLeave'];
-    sync_drafts: Props['syncDrafts'];
 };
 
 export type OwnProps = {
@@ -43,14 +40,15 @@ export type OwnProps = {
     userPreferences?: PreferencesType;
     updateSection: (section?: string) => void;
     activeSection: string;
-    closeModal: () => void;
-    collapseModal: () => void;
 };
 
 export type Props = OwnProps & PropsFromRedux;
 
 type State = {
     settings: Settings;
+
+    /** The section the drafts in settings belong to. */
+    section: string;
     isSaving: boolean;
     showDeactivateAccountModal: boolean;
     serverError: string;
@@ -60,17 +58,19 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
     constructor(props: Props) {
         super(props);
 
-        this.state = this.getStateFromProps();
+        this.state = AdvancedSettingsDisplay.getStateFromProps(props);
     }
 
-    getStateFromProps = (): State => {
+    // Every section starts from the saved values. This follows the prop because the modal may keep a section with unsaved changes open.
+    static getDerivedStateFromProps(props: Props, state: State) {
+        return props.activeSection === state.section ? null : AdvancedSettingsDisplay.getStateFromProps(props);
+    }
+
+    static getStateFromProps(props: Props): State {
         const settings: Settings = {
-            send_on_ctrl_enter: this.props.sendOnCtrlEnter,
-            code_block_ctrl_enter: this.props.codeBlockOnCtrlEnter,
-            formatting: this.props.formatting,
-            join_leave: this.props.joinLeave,
-            sync_drafts: this.props.syncDrafts,
-            [Preferences.UNREAD_SCROLL_POSITION]: this.props.unreadScrollPosition,
+            send_on_ctrl_enter: props.sendOnCtrlEnter,
+            code_block_ctrl_enter: props.codeBlockOnCtrlEnter,
+            [Preferences.UNREAD_SCROLL_POSITION]: props.unreadScrollPosition,
         };
 
         const isSaving = false;
@@ -79,17 +79,15 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
 
         return {
             settings,
+            section: props.activeSection,
             isSaving,
             showDeactivateAccountModal,
             serverError: '',
         };
-    };
+    }
 
     updateSetting = (setting: string, value: string, e?: React.ChangeEvent): void => {
-        const settings = this.state.settings;
-        settings[setting] = value;
-
-        this.setState((prevState) => ({...prevState, ...settings}));
+        this.setState((prevState) => ({settings: {...prevState.settings, [setting]: value}}));
         a11yFocus(e?.currentTarget as HTMLElement);
     };
 
@@ -151,11 +149,22 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
     };
 
     handleUpdateSection = (section?: string): void => {
-        if (!section) {
-            this.setState(this.getStateFromProps());
-        }
-        this.setState({isSaving: false});
         this.props.updateSection(section);
+    };
+
+    renderUnsavedChanges = () => {
+        const unsaved = !this.state.isSaving && !deepEqual(this.state.settings, AdvancedSettingsDisplay.getStateFromProps(this.props).settings);
+        return <UnsavedChanges when={unsaved}/>;
+    };
+
+    savePreference = (name: string, checked: boolean) => {
+        const userId = this.props.user.id;
+        return this.props.actions.savePreferences(userId, [{
+            user_id: userId,
+            category: Constants.Preferences.CATEGORY_ADVANCED_SETTINGS,
+            name,
+            value: String(checked),
+        }]);
     };
 
     // This function changes ctrl to cmd when OS is mac
@@ -191,24 +200,6 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
             ctrlSendDesc: description.default,
         };
     };
-
-    renderOnOffLabel(enabled: string): JSX.Element {
-        if (enabled === 'false') {
-            return (
-                <FormattedMessage
-                    id='user.settings.advance.off'
-                    defaultMessage='Off'
-                />
-            );
-        }
-
-        return (
-            <FormattedMessage
-                id='user.settings.advance.on'
-                defaultMessage='On'
-            />
-        );
-    }
 
     renderUnreadScrollPositionLabel(option?: string): JSX.Element {
         if (option === Preferences.UNREAD_SCROLL_POSITION_START_FROM_LEFT) {
@@ -254,83 +245,25 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
         );
     }
 
-    renderFormattingSection = () => {
-        const active = this.props.activeSection === 'formatting';
-        let max = null;
-        if (active) {
-            max = (
-                <SettingItemMax
-                    title={
-                        <FormattedMessage
-                            id='user.settings.advance.formattingTitle'
-                            defaultMessage='Enable Post Formatting'
-                        />
-                    }
-                    inputs={[
-                        <fieldset key='formattingSetting'>
-                            <legend className='form-legend hidden-label'>
-                                <FormattedMessage
-                                    id='user.settings.advance.formattingTitle'
-                                    defaultMessage='Enable Post Formatting'
-                                />
-                            </legend>
-                            <div className='settings-radio-group'>
-                                <Radio
-                                    id='postFormattingOn'
-                                    name='formatting'
-                                    checked={this.state.settings.formatting !== 'false'}
-                                    onChange={this.updateSetting.bind(this, 'formatting', 'true')}
-                                >
-                                    <FormattedMessage
-                                        id='user.settings.advance.on'
-                                        defaultMessage='On'
-                                    />
-                                </Radio>
-                                <Radio
-                                    id='postFormattingOff'
-                                    name='formatting'
-                                    checked={this.state.settings.formatting === 'false'}
-                                    onChange={this.updateSetting.bind(this, 'formatting', 'false')}
-                                >
-                                    <FormattedMessage
-                                        id='user.settings.advance.off'
-                                        defaultMessage='Off'
-                                    />
-                                </Radio>
-                            </div>
-                            <div className='mt-5'>
-                                <FormattedMessage
-                                    id='user.settings.advance.formattingDesc'
-                                    defaultMessage='If enabled, posts will be formatted to create links, show emoji, style the text, and add line breaks. By default, this setting is enabled.'
-                                />
-                            </div>
-                        </fieldset>,
-                    ]}
-                    submit={this.handleSubmit.bind(this, ['formatting'])}
-                    saving={this.state.isSaving}
-                    serverError={this.state.serverError}
-                    updateSection={this.handleUpdateSection}
+    renderFormattingSection = () => (
+        <SettingToggle
+            section='formatting'
+            title={
+                <FormattedMessage
+                    id='user.settings.advance.formattingTitle'
+                    defaultMessage='Enable Post Formatting'
                 />
-            );
-        }
-
-        return (
-            <SettingItem
-                active={active}
-                areAllSectionsInactive={this.props.activeSection === ''}
-                title={
-                    <FormattedMessage
-                        id='user.settings.advance.formattingTitle'
-                        defaultMessage='Enable Post Formatting'
-                    />
-                }
-                describe={this.renderOnOffLabel(this.state.settings.formatting)}
-                section={'formatting'}
-                updateSection={this.handleUpdateSection}
-                max={max}
-            />
-        );
-    };
+            }
+            description={
+                <FormattedMessage
+                    id='user.settings.advance.formattingDesc'
+                    defaultMessage='If enabled, posts will be formatted to create links, show emoji, style the text, and add line breaks. By default, this setting is enabled.'
+                />
+            }
+            checked={this.props.formatting !== 'false'}
+            onChange={(checked) => this.savePreference('formatting', checked)}
+        />
+    );
 
     renderUnreadScrollPositionSection = () => {
         const active = this.props.activeSection === Preferences.UNREAD_SCROLL_POSITION;
@@ -385,6 +318,7 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
                         </fieldset>,
                     ]}
                     submit={this.handleSubmit.bind(this, [Preferences.UNREAD_SCROLL_POSITION])}
+                    submitExtra={this.renderUnsavedChanges()}
                     saving={this.state.isSaving}
                     serverError={this.state.serverError}
                     updateSection={this.handleUpdateSection}
@@ -410,84 +344,25 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
         );
     };
 
-    renderSyncDraftsSection = () => {
-        const active = this.props.activeSection === AdvancedSections.SYNC_DRAFTS;
-        let max = null;
-        if (active) {
-            max = (
-                <SettingItemMax
-                    title={
-                        <FormattedMessage
-                            id='user.settings.advance.syncDrafts.Title'
-                            defaultMessage='Allow message drafts to sync with the server'
-                        />
-                    }
-                    inputs={[
-                        <fieldset key='syncDraftsSetting'>
-                            <legend className='form-legend hidden-label'>
-                                <FormattedMessage
-                                    id='user.settings.advance.syncDrafts.Title'
-                                    defaultMessage='Allow message drafts to sync with the server'
-                                />
-                            </legend>
-                            <div className='settings-radio-group'>
-                                <Radio
-                                    id='syncDraftsOn'
-                                    name='syncDrafts'
-                                    checked={this.state.settings.sync_drafts !== 'false'}
-                                    onChange={this.updateSetting.bind(this, 'sync_drafts', 'true')}
-                                >
-                                    <FormattedMessage
-                                        id='user.settings.advance.on'
-                                        defaultMessage='On'
-                                    />
-                                </Radio>
-                                <Radio
-                                    id='syncDraftsOff'
-                                    name='syncDrafts'
-                                    checked={this.state.settings.sync_drafts === 'false'}
-                                    onChange={this.updateSetting.bind(this, 'sync_drafts', 'false')}
-                                >
-                                    <FormattedMessage
-                                        id='user.settings.advance.off'
-                                        defaultMessage='Off'
-                                    />
-                                </Radio>
-                            </div>
-                            <div className='mt-5'>
-                                <FormattedMessage
-                                    id='user.settings.advance.syncDrafts.Desc'
-                                    defaultMessage='When enabled, message drafts are synced with the server so they can be accessed from any device. When disabled, message drafts are only saved locally on the device where they are composed.'
-                                />
-                            </div>
-                        </fieldset>,
-                    ]}
-                    setting={AdvancedSections.SYNC_DRAFTS}
-                    submit={this.handleSubmit.bind(this, ['sync_drafts'])}
-                    saving={this.state.isSaving}
-                    serverError={this.state.serverError}
-                    updateSection={this.handleUpdateSection}
+    renderSyncDraftsSection = () => (
+        <SettingToggle
+            section={AdvancedSections.SYNC_DRAFTS}
+            title={
+                <FormattedMessage
+                    id='user.settings.advance.syncDrafts.Title'
+                    defaultMessage='Allow message drafts to sync with the server'
                 />
-            );
-        }
-
-        return (
-            <SettingItem
-                active={active}
-                areAllSectionsInactive={this.props.activeSection === ''}
-                title={
-                    <FormattedMessage
-                        id='user.settings.advance.syncDrafts.Title'
-                        defaultMessage='Allow message drafts to sync with the server'
-                    />
-                }
-                describe={this.renderOnOffLabel(this.state.settings.sync_drafts)}
-                section={AdvancedSections.SYNC_DRAFTS}
-                updateSection={this.handleUpdateSection}
-                max={max}
-            />
-        );
-    };
+            }
+            description={
+                <FormattedMessage
+                    id='user.settings.advance.syncDrafts.Desc'
+                    defaultMessage='When enabled, message drafts are synced with the server so they can be accessed from any device. When disabled, message drafts are only saved locally on the device where they are composed.'
+                />
+            }
+            checked={this.props.syncDrafts !== 'false'}
+            onChange={(checked) => this.savePreference('sync_drafts', checked)}
+        />
+    );
 
     renderCtrlSendSection = () => {
         const active = this.props.activeSection === 'advancedCtrlSend';
@@ -566,6 +441,7 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
                     }
                     inputs={inputs}
                     submit={this.handleSubmit.bind(this, ['send_on_ctrl_enter', 'code_block_ctrl_enter'])}
+                    submitExtra={this.renderUnsavedChanges()}
                     saving={this.state.isSaving}
                     serverError={serverError}
                     updateSection={this.handleUpdateSection}
@@ -588,16 +464,8 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
     };
 
     render() {
-        const ctrlSendSection = this.renderCtrlSendSection();
-
-        const formattingSection = this.renderFormattingSection();
-        let formattingSectionDivider = null;
-        if (formattingSection) {
-            formattingSectionDivider = <div className='divider-light'/>;
-        }
-
-        let deactivateAccountSection: ReactNode = '';
-        let makeConfirmationModal: ReactNode = '';
+        let deactivateAccountSection: ReactNode = null;
+        let makeConfirmationModal: ReactNode = null;
 
         if (this.props.user.auth_service === '' && this.props.enableUserDeactivation && !this.props.adminMode) {
             const active = this.props.activeSection === 'deactivateAccount';
@@ -684,81 +552,118 @@ export default class AdvancedSettingsDisplay extends React.PureComponent<Props, 
             );
         }
 
-        const unreadScrollPositionSection = this.renderUnreadScrollPositionSection();
-        let unreadScrollPositionSectionDivider = null;
-        if (unreadScrollPositionSection) {
-            unreadScrollPositionSectionDivider = <div className='divider-light'/>;
-        }
-
-        let syncDraftsSection = null;
-        let syncDraftsSectionDivider = null;
-        if (this.props.syncedDraftsAreAllowed) {
-            syncDraftsSection = this.renderSyncDraftsSection();
-            if (syncDraftsSection) {
-                syncDraftsSectionDivider = <div className='divider-light'/>;
-            }
-        }
-
         return (
             <div
                 id='advancedSettings'
                 aria-labelledby='advancedButton'
                 role='tabpanel'
             >
-                <SettingMobileHeader
-                    closeModal={this.props.closeModal}
-                    collapseModal={this.props.collapseModal}
-                    text={
-                        <FormattedMessage
-                            id='user.settings.advance.title'
-                            defaultMessage='Advanced Settings'
-                        />
-                    }
-                />
                 <div className='user-settings'>
-                    <SettingDesktopHeader
-                        text={
+                    <TabHeader
+                        title={
                             <FormattedMessage
-                                id='user.settings.advance.title'
-                                defaultMessage='Advanced Settings'
+                                id='user.settings.modal.advanced'
+                                defaultMessage='Advanced'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.advance.description'
+                                defaultMessage='Manage editor, behavior, and account settings'
                             />
                         }
                     />
-                    <div className='divider-dark first'/>
-                    {ctrlSendSection}
-                    <div className='divider-light'/>
-                    <WysiwygEditorSection
-                        active={this.props.activeSection === 'wysiwygEditor'}
-                        areAllSectionsInactive={this.props.activeSection === ''}
-                        onUpdateSection={this.handleUpdateSection}
-                        user={this.props.user}
-                    />
-                    {formattingSectionDivider}
-                    {formattingSection}
-                    <div className='divider-light'/>
-                    <JoinLeaveSection
-                        active={this.props.activeSection === AdvancedSections.JOIN_LEAVE}
-                        areAllSectionsInactive={this.props.activeSection === ''}
-                        onUpdateSection={this.handleUpdateSection}
-                        renderOnOffLabel={this.renderOnOffLabel}
-                        adminMode={this.props.adminMode}
-                        userPreferences={this.props.userPreferences}
-                        userId={this.props.user.id}
-                    />
-                    <PerformanceDebuggingSection
-                        active={this.props.activeSection === AdvancedSections.PERFORMANCE_DEBUGGING}
-                        onUpdateSection={this.handleUpdateSection}
-                        areAllSectionsInactive={this.props.activeSection === ''}
-                        adminMode={this.props.adminMode}
-                        userId={this.props.user.id}
-                    />
-                    {unreadScrollPositionSectionDivider}
-                    {unreadScrollPositionSection}
-                    {syncDraftsSectionDivider}
-                    {syncDraftsSection}
-                    {formattingSectionDivider}
-                    {deactivateAccountSection}
-                    <div className='divider-dark'/>
+                    <SettingsGroup
+                        id='advancedCompose'
+                        icon='icon-pencil-outline'
+                        title={
+                            <FormattedMessage
+                                id='user.settings.advance.compose.title'
+                                defaultMessage='Compose'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.advance.compose.description'
+                                defaultMessage='Control how you write and send messages'
+                            />
+                        }
+                    >
+                        {this.renderCtrlSendSection()}
+                        <WysiwygEditorSection
+                            active={this.props.activeSection === 'wysiwygEditor'}
+                            areAllSectionsInactive={this.props.activeSection === ''}
+                            onUpdateSection={this.handleUpdateSection}
+                            user={this.props.user}
+                        />
+                        {this.renderFormattingSection()}
+                        {this.props.syncedDraftsAreAllowed && this.renderSyncDraftsSection()}
+                    </SettingsGroup>
+                    <SettingsGroup
+                        id='advancedChannels'
+                        icon='icon-message-text-outline'
+                        title={
+                            <FormattedMessage
+                                id='user.settings.advance.channels.title'
+                                defaultMessage='Channel behavior'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.advance.channels.description'
+                                defaultMessage='Adjust messages and navigation'
+                            />
+                        }
+                    >
+                        <JoinLeaveSection
+                            adminMode={this.props.adminMode}
+                            userPreferences={this.props.userPreferences}
+                            userId={this.props.user.id}
+                        />
+                        {this.renderUnreadScrollPositionSection()}
+                    </SettingsGroup>
+                    <SettingsGroup
+                        id='advancedTroubleshooting'
+                        icon='icon-cog-outline'
+                        title={
+                            <FormattedMessage
+                                id='user.settings.advance.troubleshooting.title'
+                                defaultMessage='Troubleshooting'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.advance.troubleshooting.description'
+                                defaultMessage='Settings for diagnosing performance'
+                            />
+                        }
+                    >
+                        <PerformanceDebuggingSection
+                            active={this.props.activeSection === AdvancedSections.PERFORMANCE_DEBUGGING}
+                            onUpdateSection={this.handleUpdateSection}
+                            areAllSectionsInactive={this.props.activeSection === ''}
+                            adminMode={this.props.adminMode}
+                            userId={this.props.user.id}
+                        />
+                    </SettingsGroup>
+                    <SettingsGroup
+                        id='advancedAccount'
+                        icon='icon-account-outline'
+                        title={
+                            <FormattedMessage
+                                id='user.settings.advance.account.title'
+                                defaultMessage='Account'
+                            />
+                        }
+                        description={
+                            <FormattedMessage
+                                id='user.settings.advance.account.description'
+                                defaultMessage='Manage access to your account'
+                            />
+                        }
+                    >
+                        {deactivateAccountSection}
+                    </SettingsGroup>
                     {makeConfirmationModal}
                 </div>
             </div>

@@ -25,11 +25,6 @@ jest.mock('components/user_settings/display/user_settings_theme', () => ({
     default: () => <div data-testid='theme-setting'/>,
 }));
 
-jest.mock('./render_emoticons_as_emoji', () => ({
-    __esModule: true,
-    default: () => <div data-testid='render-emoticons'/>,
-}));
-
 jest.mock('utils/timezone', () => ({
     getBrowserTimezone: jest.fn(() => 'America/New_York'),
 }));
@@ -51,9 +46,6 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
         user: user as UserProfile,
         updateSection: jest.fn(),
         activeSection: '',
-        closeModal: jest.fn(),
-        collapseModal: jest.fn(),
-        setRequireConfirm: jest.fn(),
         enableLinkPreviews: true,
         enableThemeSelection: false,
         locales: getAllLanguages(),
@@ -147,24 +139,6 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
         expect(updateSection).toHaveBeenCalled();
     });
 
-    test('should have called closeModal', async () => {
-        const closeModal = jest.fn();
-        const props = {...requiredProps, closeModal};
-        const {container} = renderWithContext(<UserSettingsDisplay {...props}/>);
-
-        await userEvent.click(container.querySelector('#closeButton')!);
-        expect(closeModal).toHaveBeenCalled();
-    });
-
-    test('should have called collapseModal', async () => {
-        const collapseModal = jest.fn();
-        const props = {...requiredProps, collapseModal};
-        const {container} = renderWithContext(<UserSettingsDisplay {...props}/>);
-
-        await userEvent.click(container.querySelector('.fa-angle-left')!);
-        expect(collapseModal).toHaveBeenCalled();
-    });
-
     test('should update militaryTime state', async () => {
         const props = {...requiredProps, activeSection: 'clock'};
         const {container} = renderWithContext(<UserSettingsDisplay {...props}/>);
@@ -239,35 +213,6 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
         expect(radioB).toBeChecked();
     });
 
-    test('should update linkPreviewDisplay state', async () => {
-        const props = {...requiredProps, activeSection: 'linkpreview', enableLinkPreviews: true};
-        const {container} = renderWithContext(<UserSettingsDisplay {...props}/>);
-
-        const radioA = container.querySelector('#linkpreviewFormatA') as HTMLInputElement;
-        const radioB = container.querySelector('#linkpreviewFormatB') as HTMLInputElement;
-
-        await userEvent.click(radioA);
-        expect(radioA).toBeChecked();
-
-        await userEvent.click(radioB);
-        expect(radioB).toBeChecked();
-    });
-
-    test('should update display state', async () => {
-        const props = {...requiredProps, activeSection: 'linkpreview', enableLinkPreviews: true};
-        const {container} = renderWithContext(<UserSettingsDisplay {...props}/>);
-
-        // Click radio buttons in the link preview section to test handleOnChange
-        const radioA = container.querySelector('#linkpreviewFormatA') as HTMLInputElement;
-        const radioB = container.querySelector('#linkpreviewFormatB') as HTMLInputElement;
-
-        await userEvent.click(radioA);
-        expect(radioA).toBeChecked();
-
-        await userEvent.click(radioB);
-        expect(radioB).toBeChecked();
-    });
-
     test('should update collapsed reply threads state', async () => {
         const props = {...requiredProps, activeSection: 'collapsed_reply_threads', collapsedReplyThreadsAllowUserPreference: true};
         const {container} = renderWithContext(<UserSettingsDisplay {...props}/>);
@@ -282,47 +227,64 @@ describe('components/user_settings/display/UserSettingsDisplay', () => {
         expect(radioA).toBeChecked();
     });
 
-    test('should update last active state', async () => {
-        const props = {...requiredProps, activeSection: 'lastactive', lastActiveTimeEnabled: true};
-        const {container} = renderWithContext(<UserSettingsDisplay {...props}/>);
-
-        const radioA = container.querySelector('#lastactiveFormatA') as HTMLInputElement;
-        const radioB = container.querySelector('#lastactiveFormatB') as HTMLInputElement;
-
-        await userEvent.click(radioB);
-        expect(radioB).toBeChecked();
-
-        await userEvent.click(radioA);
-        expect(radioA).toBeChecked();
-    });
-
     test('should show the collapse category with unread channels setting', () => {
         renderWithContext(<UserSettingsDisplay {...requiredProps}/>);
 
         expect(screen.getByText('Collapse category with unread channels')).toBeInTheDocument();
     });
 
-    test('should save collapse category with unread channels as true', async () => {
+    test.each([
+        ['Website Link Previews', 'link_previews'],
+        ['Click to open threads', 'click_to_reply'],
+        ['Quick reactions on messages', 'one_click_reactions_enabled'],
+        ['Render emoticons as emojis', 'render_emoticons_as_emoji'],
+        ['Collapse category with unread channels', 'collapse_category_with_unreads'],
+        ['Show online availability on profile images', 'availability_status_on_posts'],
+    ])('saves only "%s" as soon as it is switched', async (title, name) => {
         const savePreferences = jest.fn();
-        const props = {
-            ...requiredProps,
-            activeSection: 'collapse_category_with_unreads',
-            actions: {...requiredProps.actions, savePreferences},
-        };
-        const {container} = renderWithContext(<UserSettingsDisplay {...props}/>);
+        renderWithContext(
+            <UserSettingsDisplay
+                {...requiredProps}
+                actions={{...requiredProps.actions, savePreferences}}
+            />,
+        );
 
-        const radioOn = container.querySelector('#collapse_category_with_unreadsFormatA') as HTMLInputElement;
-        expect(radioOn).not.toBeChecked();
+        const toggle = screen.getByRole('switch', {name: title});
+        expect(toggle).not.toBeChecked();
+        await userEvent.click(toggle);
 
-        await userEvent.click(radioOn);
-        expect(radioOn).toBeChecked();
+        expect(savePreferences).toHaveBeenCalledTimes(1);
+        expect(savePreferences).toHaveBeenCalledWith('user_id', [{user_id: 'user_id', category: 'display_settings', name, value: 'true'}]);
+    });
+
+    test('saves the last active time on the user, and goes back when that fails', async () => {
+        const updateMe = jest.fn().mockResolvedValue({error: {message: 'No connection'}});
+        renderWithContext(
+            <UserSettingsDisplay
+                {...requiredProps}
+                actions={{...requiredProps.actions, updateMe}}
+            />,
+        );
+
+        const toggle = screen.getByRole('switch', {name: 'Share last active time'});
+        expect(toggle).toBeChecked();
+        await userEvent.click(toggle);
+
+        expect(updateMe).toHaveBeenCalledWith({...user, props: {show_last_active: 'false'}});
+        expect(await screen.findByText('No connection')).toBeInTheDocument();
+        expect(toggle).toBeChecked();
+    });
+
+    test('saving an open editor leaves a setting that was switched meanwhile alone', async () => {
+        const savePreferences = jest.fn();
+        const props = {...requiredProps, activeSection: 'clock', actions: {...requiredProps.actions, savePreferences}};
+        renderWithContext(<UserSettingsDisplay {...props}/>);
 
         await userEvent.click(screen.getByTestId('saveSetting'));
-        expect(savePreferences).toHaveBeenCalledWith('user_id', expect.arrayContaining([{
-            user_id: 'user_id',
-            category: 'display_settings',
-            name: 'collapse_category_with_unreads',
-            value: 'true',
-        }]));
+
+        const saved = savePreferences.mock.calls[0][1].map((preference: {name: string}) => preference.name);
+        expect(saved).toContain('use_military_time');
+        expect(saved).not.toContain('link_previews');
+        expect(saved).not.toContain('click_to_reply');
     });
 });

@@ -30,14 +30,14 @@ import {isValidPassword} from 'utils/password';
 import MfaSection from './mfa_section';
 import UserAccessTokenSection from './user_access_token_section';
 
-import SettingDesktopHeader from '../headers/setting_desktop_header';
-import SettingMobileHeader from '../headers/setting_mobile_header';
+import {ManagedLabel, SettingsGroup, UnsavedChanges} from '../settings_panel';
 
 const SECTION_MFA = 'mfa';
 const SECTION_PASSWORD = 'password';
 const SECTION_SIGNIN = 'signin';
 const SECTION_APPS = 'apps';
 const SECTION_TOKENS = 'tokens';
+const SECTIONS = [SECTION_MFA, SECTION_PASSWORD, SECTION_SIGNIN, SECTION_APPS, SECTION_TOKENS];
 
 type Actions = {
     getMe: () => void;
@@ -54,9 +54,7 @@ type Props = {
     user: UserProfile;
     activeSection?: string;
     updateSection: (section: string) => void;
-    closeModal: () => void;
-    collapseModal: () => void;
-    setRequireConfirm: () => void;
+    setRequireConfirm: (requireConfirm?: boolean) => void;
     canUseAccessTokens: boolean;
     enableOAuthServiceProvider: boolean;
     allowedToSwitchToEmail: boolean;
@@ -108,6 +106,23 @@ export class SecurityTab extends React.PureComponent<Props, State> {
             this.loadAuthorizedOAuthApps();
         }
     }
+
+    componentDidUpdate(prevProps: Props) {
+        // Cleared only once the section is left, because the modal may keep one with unsaved changes open.
+        if (prevProps.activeSection !== this.props.activeSection && SECTIONS.includes(prevProps.activeSection!)) {
+            this.setState({
+                currentPassword: '',
+                newPassword: '',
+                confirmPassword: '',
+                serverError: null,
+            });
+        }
+    }
+
+    hasUnsavedPassword = () => {
+        const {savingPassword, currentPassword, newPassword, confirmPassword} = this.state;
+        return !savingPassword && Boolean(currentPassword || newPassword || confirmPassword);
+    };
 
     loadAuthorizedOAuthApps = async () => {
         const res = await this.props.actions.getAuthorizedOAuthApps();
@@ -198,34 +213,6 @@ export class SecurityTab extends React.PureComponent<Props, State> {
         } else if ('error' in res) {
             const {error} = res;
             this.setState({serverError: error.message});
-        }
-    };
-
-    handleUpdateSection = (section: string) => {
-        if (section) {
-            this.props.updateSection(section);
-        } else {
-            switch (this.props.activeSection) {
-            case SECTION_MFA:
-            case SECTION_SIGNIN:
-            case SECTION_TOKENS:
-            case SECTION_APPS:
-                this.setState({
-                    serverError: null,
-                });
-                break;
-            case SECTION_PASSWORD:
-                this.setState({
-                    currentPassword: '',
-                    newPassword: '',
-                    confirmPassword: '',
-                    serverError: null,
-                });
-                break;
-            default:
-            }
-
-            this.props.updateSection('');
         }
     };
 
@@ -427,7 +414,8 @@ export class SecurityTab extends React.PureComponent<Props, State> {
                     submit={submit}
                     saving={this.state.savingPassword}
                     serverError={this.state.serverError}
-                    updateSection={this.handleUpdateSection}
+                    submitExtra={<UnsavedChanges when={this.hasUnsavedPassword()}/>}
+                    updateSection={this.props.updateSection}
                     isValid={this.isPasswordValid()}
                 />
             );
@@ -520,7 +508,13 @@ export class SecurityTab extends React.PureComponent<Props, State> {
                 }
                 describe={describe}
                 section={SECTION_PASSWORD}
-                updateSection={this.handleUpdateSection}
+                editLabel={this.props.user.auth_service === '' ? (
+                    <FormattedMessage
+                        id='user.settings.security.password.change'
+                        defaultMessage='Change password'
+                    />
+                ) : <ManagedLabel/>}
+                updateSection={this.props.updateSection}
                 max={max}
             />
         );
@@ -786,7 +780,7 @@ export class SecurityTab extends React.PureComponent<Props, State> {
                     extraInfo={<>{extraInfo}{ssoNote}</>}
                     inputs={inputs}
                     serverError={this.state.serverError}
-                    updateSection={this.handleUpdateSection}
+                    updateSection={this.props.updateSection}
                 />
             );
         }
@@ -862,7 +856,13 @@ export class SecurityTab extends React.PureComponent<Props, State> {
                 })}
                 describe={describe}
                 section={SECTION_SIGNIN}
-                updateSection={this.handleUpdateSection}
+                editLabel={
+                    <FormattedMessage
+                        id='user.settings.security.manage'
+                        defaultMessage='Manage'
+                    />
+                }
+                updateSection={this.props.updateSection}
                 max={max}
             />
         );
@@ -978,7 +978,7 @@ export class SecurityTab extends React.PureComponent<Props, State> {
                     title={title}
                     inputs={inputs}
                     serverError={this.state.serverError}
-                    updateSection={this.handleUpdateSection}
+                    updateSection={this.props.updateSection}
                     isFullWidth={true}
                     cancelButtonText={
                         <FormattedMessage
@@ -1000,12 +1000,18 @@ export class SecurityTab extends React.PureComponent<Props, State> {
                 })}
                 describe={
                     <FormattedMessage
-                        id='user.settings.security.oauthAppsDescription'
-                        defaultMessage="Click 'Edit' to manage your OAuth 2.0 Applications"
+                        id='user.settings.security.oauthApps.summary'
+                        defaultMessage='Manage applications authorized to access your account'
                     />
                 }
                 section={SECTION_APPS}
-                updateSection={this.handleUpdateSection}
+                editLabel={
+                    <FormattedMessage
+                        id='user.settings.security.manage'
+                        defaultMessage='Manage'
+                    />
+                }
+                updateSection={this.props.updateSection}
                 max={max}
             />
         );
@@ -1046,96 +1052,71 @@ export class SecurityTab extends React.PureComponent<Props, State> {
                     user={this.props.user}
                     active={this.props.activeSection === SECTION_TOKENS}
                     areAllSectionsInactive={this.props.activeSection === ''}
-                    updateSection={this.handleUpdateSection}
+                    updateSection={this.props.updateSection}
                     setRequireConfirm={this.props.setRequireConfirm}
                 />
             );
         }
 
         return (
-            <div
+            <SettingsGroup
                 id='securitySettings'
-                aria-labelledby='securityButton'
-                role='tabpanel'
-            >
-                <SettingMobileHeader
-                    closeModal={this.props.closeModal}
-                    collapseModal={this.props.collapseModal}
-                    text={
-                        <FormattedMessage
-                            id='user.settings.security.title'
-                            defaultMessage='Security Settings'
-                        />
-                    }
-                />
-                <div className='user-settings'>
-                    <SettingDesktopHeader
-                        text={
-                            <FormattedMessage
-                                id='user.settings.security.title'
-                                defaultMessage='Security Settings'
+                icon='icon-shield-outline'
+                title={
+                    <FormattedMessage
+                        id='user.settings.modal.security'
+                        defaultMessage='Security'
+                    />
+                }
+                description={
+                    <FormattedMessage
+                        id='user.settings.panel.security.description'
+                        defaultMessage='Protect your account and manage access'
+                    />
+                }
+                footer={
+                    <div className='SettingsPanel__links'>
+                        <ToggleModalButton
+                            className='security-links color--link'
+                            modalId='access_history'
+                            dialogType={AccessHistoryModal}
+                            id='viewAccessHistory'
+                        >
+                            <i
+                                className='icon icon-clock-outline'
+                                title={this.props.intl.formatMessage({
+                                    id: 'user.settings.security.viewHistory.icon',
+                                    defaultMessage: 'Access History Icon',
+                                })}
+                                aria-hidden='true'
                             />
-                        }
-                    />
-                    <div className='divider-dark first'/>
-                    {passwordSection}
-                    <div className='divider-light'/>
-                    <MfaSection
-                        active={this.props.activeSection === SECTION_MFA}
-                        areAllSectionsInactive={this.props.activeSection === ''}
-                        updateSection={this.handleUpdateSection}
-                    />
-                    <div className='divider-light'/>
-                    {oauthSection}
-                    <div className='divider-light'/>
-                    {tokensSection}
-                    <div className='divider-light'/>
-                    {signInSection}
-                    <div className='divider-dark'/>
-                    <br/>
-                    <ToggleModalButton
-                        className='security-links color--link'
-                        modalId='access_history'
-                        dialogType={AccessHistoryModal}
-                        id='viewAccessHistory'
-                    >
-                        <i
-                            className='icon icon-clock-outline'
-                            title={this.props.intl.formatMessage({
-                                id: 'user.settings.security.viewHistory.icon',
-                                defaultMessage: 'Access History Icon',
-                            })}
-                            aria-hidden='true'
-                        />
-                        <FormattedMessage
-                            id='user.settings.security.viewHistory'
-                            defaultMessage='View Access History'
-                        />
-                    </ToggleModalButton>
-                    <ToggleModalButton
-                        className='security-links color--link mt-2'
-                        modalId='activity_log'
-                        dialogType={ActivityLogModal}
-                        id='viewAndLogOutOfActiveSessions'
-                    >
-                        <i
-                            className='icon icon-clock-outline'
-                            title={this.props.intl.formatMessage({
-                                id: 'user.settings.security.logoutActiveSessions.icon',
-                                defaultMessage: 'Active Sessions Icon',
-                            })}
-                            aria-hidden='true'
-                        />
-                        <FormattedMessage
-                            id='user.settings.security.logoutActiveSessions'
-                            defaultMessage='View and Log Out of Active Sessions'
-                        />
-                    </ToggleModalButton>
-                    {this.props.deleteAccountLink && (
-                        <>
-                            <p/>
+                            <FormattedMessage
+                                id='user.settings.security.viewHistory'
+                                defaultMessage='View Access History'
+                            />
+                        </ToggleModalButton>
+                        <ToggleModalButton
+                            className='security-links color--link'
+                            modalId='activity_log'
+                            dialogType={ActivityLogModal}
+                            id='viewAndLogOutOfActiveSessions'
+                        >
+                            <i
+                                className='icon icon-monitor'
+                                title={this.props.intl.formatMessage({
+                                    id: 'user.settings.security.logoutActiveSessions.icon',
+                                    defaultMessage: 'Active Sessions Icon',
+                                })}
+                                aria-hidden='true'
+                            />
+                            <FormattedMessage
+                                id='user.settings.security.logoutActiveSessions'
+                                defaultMessage='View and Log Out of Active Sessions'
+                            />
+                        </ToggleModalButton>
+                        {this.props.deleteAccountLink && (
                             <ExternalLink
-                                className='security-links color--link mt-2 danger'
+                                className='security-links color--link danger'
                                 href={this.props.deleteAccountLink}
                                 id='deleteAccountLink'
                                 location={window.location.href}
@@ -1153,10 +1134,20 @@ export class SecurityTab extends React.PureComponent<Props, State> {
                                     defaultMessage='Delete Your Account'
                                 />
                             </ExternalLink>
-                        </>
-                    )}
-                </div>
-            </div>
+                        )}
+                    </div>
+                }
+            >
+                {passwordSection}
+                <MfaSection
+                    active={this.props.activeSection === SECTION_MFA}
+                    areAllSectionsInactive={this.props.activeSection === ''}
+                    updateSection={this.props.updateSection}
+                />
+                {signInSection}
+                {oauthSection}
+                {tokensSection}
+            </SettingsGroup>
         );
     }
 }

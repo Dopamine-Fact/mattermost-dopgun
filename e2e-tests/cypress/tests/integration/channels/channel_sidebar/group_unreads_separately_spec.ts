@@ -130,24 +130,16 @@ function toggleOnOrOffUnreadsCategory(toggleOn = true) {
     // # Go to Sidebar Settings
     cy.uiOpenSettingsModal('Sidebar');
 
-    cy.get('#showUnreadsCategoryEdit').click();
-
+    // The switch is saved as soon as it changes. Compass Switch hides the native input; force the change.
     if (toggleOn) {
-        cy.findByTestId('showUnreadsCategoryOn').click();
+        cy.get('#showUnreadsCategoryEdit').check({force: true}).should('be.checked');
     } else {
-        cy.findByTestId('showUnreadsCategoryOff').click();
+        cy.get('#showUnreadsCategoryEdit').uncheck({force: true}).should('not.be.checked');
     }
 }
 
 function enableOrDisableUnreadsCategory(enable = true) {
     toggleOnOrOffUnreadsCategory(enable);
-
-    cy.uiSave();
-    if (enable) {
-        cy.get('#showUnreadsCategoryDesc').should('have.text', 'On');
-    } else {
-        cy.get('#showUnreadsCategoryDesc').should('have.text', 'Off');
-    }
 
     cy.uiClose();
 }

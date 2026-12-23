@@ -89,14 +89,8 @@ describe('Collapsed Reply Threads', () => {
         // # Open settings modal and disable opening the thread in RHS when being clicked
         cy.uiOpenSettingsModal('Display');
 
-        // # Open section "click to open threads"
-        cy.get('#click_to_replyTitle').click();
-
-        // # Click radio button with option B ('off')
-        cy.get('#click_to_replyFormatB').check({force: true});
-
-        // # Save settings
-        cy.get('#saveSetting').click();
+        // # Switch off "click to open threads"
+        cy.get('#click_to_replyEdit').uncheck({force: true}).should('not.be.checked');
 
         // # close settings modal
         cy.uiClose();

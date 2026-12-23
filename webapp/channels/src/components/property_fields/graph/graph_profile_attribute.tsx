@@ -15,6 +15,7 @@ import {getPluginDisplayName} from 'selectors/plugins';
 import AssignmentGraphPicker from 'components/property_fields/hierarchical_value_menu/assignment_picker';
 import SettingItem from 'components/setting_item';
 import SettingItemMax from 'components/setting_item_max';
+import {ManagedLabel, UnsavedChanges} from 'components/user_settings/settings_panel';
 
 import {getUserPropertyFieldLabel} from 'utils/properties';
 
@@ -45,6 +46,7 @@ export type GraphProfileAttributeProps = {
     updateSection: (section: string) => void;
     sectionIsSaving: boolean;
     serverError?: string;
+    unsaved?: boolean;
     isMobileView: boolean;
     user: UserProfile;
 };
@@ -61,6 +63,7 @@ export default function GraphProfileAttribute({
     updateSection,
     sectionIsSaving,
     serverError,
+    unsaved,
     isMobileView,
     user,
 }: GraphProfileAttributeProps): React.JSX.Element {
@@ -157,6 +160,7 @@ export default function GraphProfileAttribute({
                 submit={submit}
                 saving={sectionIsSaving}
                 serverError={serverError}
+                submitExtra={<UnsavedChanges when={unsaved}/>}
                 updateSection={updateSection}
                 extraInfo={extraInfo}
                 isValid={true}
@@ -199,18 +203,15 @@ export default function GraphProfileAttribute({
     }
 
     return (
-        <div key={sectionName}>
-            <SettingItem
-                key={'settingItem_' + attribute.id}
-                active={active}
-                areAllSectionsInactive={areAllSectionsInactive}
-                title={getUserPropertyFieldLabel(attribute)}
-                describe={describe}
-                section={sectionName}
-                updateSection={updateSection}
-                max={max}
-            />
-            <div className='divider-dark'/>
-        </div>
+        <SettingItem
+            active={active}
+            areAllSectionsInactive={areAllSectionsInactive}
+            title={getUserPropertyFieldLabel(attribute)}
+            describe={describe}
+            section={sectionName}
+            editLabel={isReadOnly && <ManagedLabel/>}
+            updateSection={updateSection}
+            max={max}
+        />
     );
 }

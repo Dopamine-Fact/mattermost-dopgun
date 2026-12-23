@@ -15,6 +15,7 @@ import type {ActionResult} from 'mattermost-redux/types/actions';
 import SettingItemMax from 'components/setting_item_max';
 import SettingItemMin from 'components/setting_item_min';
 import type SettingItemMinComponent from 'components/setting_item_min';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 
 import type {OwnProps} from './index';
 
@@ -171,6 +172,7 @@ export default class LimitVisibleGMsDMs extends React.PureComponent<Props, State
                 }
                 submit={this.handleSubmit}
                 saving={this.state.isSaving}
+                submitExtra={<UnsavedChanges when={!this.state.isSaving && this.state.limit?.value !== this.props.dmGmLimit}/>}
                 updateSection={this.props.updateSection}
             />
         );

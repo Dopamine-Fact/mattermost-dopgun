@@ -27,7 +27,6 @@ describe('DesktopNotificationSettings', () => {
         active: true,
         updateSection: jest.fn(),
         onSubmit: jest.fn(),
-        onCancel: jest.fn(),
         saving: false,
         error: '',
         setParentState: jest.fn(),

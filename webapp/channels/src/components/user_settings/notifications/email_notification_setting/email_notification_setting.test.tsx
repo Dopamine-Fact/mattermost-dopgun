@@ -14,7 +14,6 @@ describe('components/user_settings/notifications/EmailNotificationSetting', () =
         active: true,
         updateSection: jest.fn(),
         onSubmit: jest.fn(),
-        onCancel: jest.fn(),
         saving: false,
         error: '',
         setParentState: jest.fn(),
@@ -103,15 +102,13 @@ describe('components/user_settings/notifications/EmailNotificationSetting', () =
 
     test('should pass handleUpdateSection', async () => {
         const newUpdateSection = jest.fn();
-        const newOnCancel = jest.fn();
-        const props = {...requiredProps, updateSection: newUpdateSection, onCancel: newOnCancel};
+        const props = {...requiredProps, updateSection: newUpdateSection};
         renderWithContext(<EmailNotificationSetting {...props}/>);
 
         // Click Cancel to trigger handleUpdateSection without section arg
         await userEvent.click(screen.getByText('Cancel'));
 
         expect(newUpdateSection).toHaveBeenCalledWith('');
-        expect(newOnCancel).toHaveBeenCalled();
     });
 
     test('should derived state from props', () => {

@@ -52,7 +52,8 @@ describe('Settings > Sidebar > General > Edit', () => {
         // * Check if element is present and contains expected text values
         cy.get('#error_username').should('be.visible').should('contain', 'Username must begin with a letter, and contain between 3 to 22 lowercase characters made up of numbers, letters, and the symbols \'.\', \'-\', and \'_\'.');
 
-        // # Click "x" button to close Profile modal
+        // # Cancel the edit and click "x" button to close Profile modal
+        cy.uiCancel();
         cy.uiClose();
     });
 
@@ -66,7 +67,8 @@ describe('Settings > Sidebar > General > Edit', () => {
         // * Check if element is present and contains expected text values
         cy.get('#error_username').should('be.visible').should('contain', 'Username must begin with a letter, and contain between 3 to 22 lowercase characters made up of numbers, letters, and the symbols \'.\', \'-\', and \'_\'.');
 
-        // # Click "x" button to close Profile modal
+        // # Cancel the edit and click "x" button to close Profile modal
+        cy.uiCancel();
         cy.uiClose();
     });
 
@@ -81,7 +83,8 @@ describe('Settings > Sidebar > General > Edit', () => {
         // * Check if element is present and contains expected text values
         cy.get('#serverError').should('be.visible').should('contain', 'An account with that username already exists.');
 
-        // # Click "x" button to close Profile modal
+        // # Cancel the edit and click "x" button to close Profile modal
+        cy.uiCancel();
         cy.uiClose();
     });
 
@@ -155,7 +158,8 @@ describe('Settings > Sidebar > General > Edit', () => {
             cy.get('#error_username').should('be.visible').should('contain', 'Username must begin with a letter, and contain between 3 to 22 lowercase characters made up of numbers, letters, and the symbols \'.\', \'-\', and \'_\'.');
         }
 
-        // # Click "x" button to close Profile modal
+        // # Cancel the edit and click "x" button to close Profile modal
+        cy.uiCancel();
         cy.uiClose();
     });
 
@@ -178,7 +182,8 @@ describe('Settings > Sidebar > General > Edit', () => {
             cy.get('#error_username').should('be.visible').should('contain', 'This username is reserved, please choose a new one.');
         }
 
-        // # Click "x" button to close Profile modal
+        // # Cancel the edit and click "x" button to close Profile modal
+        cy.uiCancel();
         cy.uiClose();
     });
 

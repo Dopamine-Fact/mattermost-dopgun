@@ -22,7 +22,6 @@ function getBaseProps(): Props {
         activeTab: '',
         activeSection: '',
         closeModal: jest.fn(),
-        collapseModal: jest.fn(),
         pluginSettings: {
             [PLUGIN_ID]: {
                 id: PLUGIN_ID,

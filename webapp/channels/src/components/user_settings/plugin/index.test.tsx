@@ -13,8 +13,6 @@ type Props = ComponentProps<typeof PluginTab>;
 function getBaseProps(): Props {
     return {
         activeSection: '',
-        closeModal: jest.fn(),
-        collapseModal: jest.fn(),
         settings: {
             id: 'pluginA',
             action: {
@@ -89,7 +87,7 @@ function CustomSectionThrows() {
 describe('plugin tab', () => {
     it('setting name is properly set', () => {
         renderWithContext(<PluginTab {...getBaseProps()}/>);
-        expect(screen.queryAllByText('plugin A Settings')).toHaveLength(2);
+        expect(screen.queryAllByText('plugin A Settings')).toHaveLength(1);
     });
 
     it('custom section component', () => {
@@ -99,7 +97,7 @@ describe('plugin tab', () => {
             component: CustomSection,
         });
         renderWithContext(<PluginTab {...props}/>);
-        expect(screen.queryAllByText('plugin A Settings')).toHaveLength(2);
+        expect(screen.queryAllByText('plugin A Settings')).toHaveLength(1);
         expect(screen.queryByText(CUSTOM_SECTION_TEXT)).toBeInTheDocument();
     });
 
@@ -113,7 +111,7 @@ describe('plugin tab', () => {
             component: CustomSectionThrows,
         });
         renderWithContext(<PluginTab {...props}/>);
-        expect(screen.queryAllByText('plugin A Settings')).toHaveLength(2);
+        expect(screen.queryAllByText('plugin A Settings')).toHaveLength(1);
         expect(screen.queryByText(CUSTOM_SECTION_TEXT)).not.toBeInTheDocument();
         expect(screen.queryByText('An error occurred in the pluginA plugin.')).toBeInTheDocument();
         expect(console.error).toHaveBeenCalled();

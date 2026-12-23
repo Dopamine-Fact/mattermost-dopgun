@@ -21,12 +21,6 @@ describe('Profile > Security > View Access History', () => {
     beforeEach(() => {
         // # Go to Profile
         cy.uiOpenProfileModal('Security');
-
-        // * Check that the Security tab is loaded
-        cy.get('#securityButton').should('be.visible');
-
-        // # Click the Security tab
-        cy.get('#securityButton').click();
     });
 
     it('MM-T2087 View Access History', () => {

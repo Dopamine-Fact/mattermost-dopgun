@@ -33,6 +33,7 @@ type Props = {
     updateSection?: (e: MouseEvent<HTMLButtonElement>) => void;
     imageContext?: string;
     helpText?: ReactNode;
+    submitExtra?: ReactNode;
 };
 
 type State = {
@@ -355,6 +356,7 @@ export default class SettingPicture extends Component<Props, State> {
                                 errors={[this.props.clientError, this.props.serverError]}
                                 type={'modal'}
                             />
+                            {this.props.submitExtra}
                             <div className='setting-list-item__buttons'>
                                 {buttonRender}
                                 <Button

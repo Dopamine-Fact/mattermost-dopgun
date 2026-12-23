@@ -14,6 +14,7 @@ import type {ActionResult} from 'mattermost-redux/types/actions';
 import {getTimezoneLabel} from 'mattermost-redux/utils/timezone_utils';
 
 import SettingItemMax from 'components/setting_item_max';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 
 import {getBrowserTimezone} from 'utils/timezone';
 
@@ -273,6 +274,7 @@ export default class ManageTimezones extends React.PureComponent<Props, State> {
                 containerStyle='timezone-container'
                 submit={this.changeTimezone}
                 saving={this.state.isSaving}
+                submitExtra={<UnsavedChanges when={!this.state.isSaving && !this.timezoneNotChanged()}/>}
                 inputs={inputs}
                 updateSection={this.props.updateSection}
                 disableEnterSubmit={true}

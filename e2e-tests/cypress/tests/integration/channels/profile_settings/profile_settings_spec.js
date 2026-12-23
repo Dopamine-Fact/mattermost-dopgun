@@ -87,8 +87,7 @@ describe('Profile Settings', () => {
             // # Click the 'Save' button after the image is uploaded
             cy.findByTestId('saveSettingPicture').should('not.be.disabled').click();
 
-            // # Confirm the user was returned to the Profile modal with the 'Profile Picture' description changed and 'Edit' button visible again
-            cy.get('#pictureDesc').should('include.text', 'Image last updated');
+            // # Confirm the user was returned to the Profile modal with the 'Change picture' button visible again
             cy.get('#pictureEdit').should('be.visible');
 
             // # Close the modal

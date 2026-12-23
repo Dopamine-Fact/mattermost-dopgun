@@ -11,6 +11,7 @@ import {Preferences} from 'mattermost-redux/constants';
 import SettingItemMax from 'components/setting_item_max';
 import SettingItemMin from 'components/setting_item_min';
 import type SettingItemMinComponent from 'components/setting_item_min';
+import {UnsavedChanges} from 'components/user_settings/settings_panel';
 
 import {AdvancedSections} from 'utils/constants';
 
@@ -52,12 +53,7 @@ export default function PerformanceDebuggingSection(props: Props) {
         );
     }
 
-    return (
-        <>
-            <div className='divider-light'/>
-            {settings}
-        </>
-    );
+    return settings;
 }
 
 const PerformanceDebuggingSectionCollapsed = React.forwardRef<SettingItemMinComponent, Props>((props, ref) => {
@@ -196,6 +192,7 @@ function PerformanceDebuggingSectionExpanded(props: Props) {
                 </fieldset>,
             ]}
             submit={handleSubmit}
+            submitExtra={<UnsavedChanges when={disableClientPlugins !== props.disableClientPlugins || disableTypingMessages !== props.disableTypingMessages}/>}
             updateSection={props.onUpdateSection}
         />
     );

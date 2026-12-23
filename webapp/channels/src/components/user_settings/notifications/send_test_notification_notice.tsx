@@ -111,43 +111,40 @@ const SendTestNotificationNotice = ({
     }
 
     return (
-        <>
-            <div className='divider-light'/>
-            <div style={sectionNoticeContainerStyle}>
-                <SectionNotice
-                    type='hint'
-                    icon={<Icon glyph={<LightbulbOutlineIcon/>}/>}
-                    title={intl.formatMessage({id: 'user_settings.notifications.test_notification.title', defaultMessage: 'Troubleshooting notifications'})}
-                    description={
-                        <>
-                            {intl.formatMessage({
-                                id: 'user_settings.notifications.test_notification.body',
-                                defaultMessage: 'Not receiving notifications? Start by sending a test notification to all your devices to check if they’re working as expected. If issues persist, explore ways to solve them with troubleshooting steps.',
-                            })}
-                            <SectionNoticeActions>
-                                <Button
-                                    emphasis='primary'
-                                    size='small'
-                                    onClick={onSendTestNotificationClick}
-                                    loading={sendButton.loading}
-                                    leadingIcon={sendButton.icon}
-                                >
-                                    {sendButton.text}
-                                </Button>
-                                <Button
-                                    emphasis='tertiary'
-                                    size='small'
-                                    onClick={onGoToNotificationDocumentation}
-                                    trailingIcon={<Icon glyph={<OpenInNewIcon/>}/>}
-                                >
-                                    {intl.formatMessage({id: 'user_settings.notifications.test_notification.go_to_docs', defaultMessage: 'Troubleshooting docs'})}
-                                </Button>
-                            </SectionNoticeActions>
-                        </>
-                    }
-                />
-            </div>
-        </>
+        <div style={sectionNoticeContainerStyle}>
+            <SectionNotice
+                type='hint'
+                icon={<Icon glyph={<LightbulbOutlineIcon/>}/>}
+                title={intl.formatMessage({id: 'user_settings.notifications.test_notification.title', defaultMessage: 'Troubleshooting notifications'})}
+                description={
+                    <>
+                        {intl.formatMessage({
+                            id: 'user_settings.notifications.test_notification.body',
+                            defaultMessage: 'Not receiving notifications? Start by sending a test notification to all your devices to check if they’re working as expected. If issues persist, explore ways to solve them with troubleshooting steps.',
+                        })}
+                        <SectionNoticeActions>
+                            <Button
+                                emphasis='primary'
+                                size='small'
+                                onClick={onSendTestNotificationClick}
+                                loading={sendButton.loading}
+                                leadingIcon={sendButton.icon}
+                            >
+                                {sendButton.text}
+                            </Button>
+                            <Button
+                                emphasis='tertiary'
+                                size='small'
+                                onClick={onGoToNotificationDocumentation}
+                                trailingIcon={<Icon glyph={<OpenInNewIcon/>}/>}
+                            >
+                                {intl.formatMessage({id: 'user_settings.notifications.test_notification.go_to_docs', defaultMessage: 'Troubleshooting docs'})}
+                            </Button>
+                        </SectionNoticeActions>
+                    </>
+                }
+            />
+        </div>
     );
 };
 

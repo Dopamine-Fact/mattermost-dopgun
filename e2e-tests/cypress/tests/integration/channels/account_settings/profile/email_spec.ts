@@ -101,6 +101,9 @@ describe('Profile > Profile Settings > Email', () => {
 
         // * Check that the correct error message is shown.
         cy.get('#serverError').should('be.visible').should('have.text', 'An account with that email already exists.');
+
+        // # Cancel the edit
+        cy.uiCancel();
     });
 
     it('MM-T2068 email address and confirmation don\'t match', () => {
@@ -114,6 +117,9 @@ describe('Profile > Profile Settings > Email', () => {
 
         // * Check that the correct error message is shown.
         cy.get('#error_confirmEmail').should('be.visible').should('have.text', 'The new emails you entered do not match.');
+
+        // # Cancel the edit
+        cy.uiCancel();
     });
 
     // This test is a combination of 4 sub-tests because they are sub-parts of the same test.

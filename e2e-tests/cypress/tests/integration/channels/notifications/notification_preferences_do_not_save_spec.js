@@ -40,8 +40,9 @@ describe('Notifications', () => {
         cy.get('#emailNotificationNever').should('exist').and('not.be.checked').check({force: true});
         cy.wait(TIMEOUTS.HALF_SEC);
 
-        // # Close the modal without saving
+        // # Close the modal without saving, and confirm that the change may be discarded
         cy.uiClose();
+        cy.findByRole('button', {name: 'Yes, Discard'}).click();
         cy.get('#accountSettingsModal').should('not.exist');
 
         // # Re-open and confirm the unsaved change was discarded

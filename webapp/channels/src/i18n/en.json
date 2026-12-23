@@ -36255,6 +36255,30 @@
     "defaultMessage": "Troubleshooting notifications",
     "description": "Section heading in notification settings for the test-notification troubleshooting tools."
   },
+  "user.settings.advance.account.description": {
+    "defaultMessage": "Manage access to your account",
+    "description": "Subtitle under the \"Account\" heading in Settings > Advanced."
+  },
+  "user.settings.advance.account.title": {
+    "defaultMessage": "Account",
+    "description": "Section heading in Settings > Advanced above the deactivate account row."
+  },
+  "user.settings.advance.channels.description": {
+    "defaultMessage": "Adjust messages and navigation",
+    "description": "Subtitle under the \"Channel behavior\" heading in Settings > Advanced."
+  },
+  "user.settings.advance.channels.title": {
+    "defaultMessage": "Channel behavior",
+    "description": "Section heading in Settings > Advanced above the join/leave messages and scroll position rows."
+  },
+  "user.settings.advance.compose.description": {
+    "defaultMessage": "Control how you write and send messages",
+    "description": "Subtitle under the \"Compose\" heading in Settings > Advanced."
+  },
+  "user.settings.advance.compose.title": {
+    "defaultMessage": "Compose",
+    "description": "Section heading in Settings > Advanced above the send shortcut, editor, formatting and drafts rows; refers to writing messages."
+  },
   "user.settings.advance.confirmDeactivateAccountTitle": {
     "defaultMessage": "Confirm Deactivation",
     "description": "Title of the confirmation modal when a user deactivates their own account, in Settings > Advanced."
@@ -36279,6 +36303,10 @@
     "defaultMessage": "Click 'Edit' to deactivate your account",
     "description": "Collapsed-row description for the Deactivate Account option in Settings > Advanced; 'Edit' refers to the adjacent Edit button label."
   },
+  "user.settings.advance.description": {
+    "defaultMessage": "Manage editor, behavior, and account settings",
+    "description": "Subtitle under the \"Advanced\" heading in the Settings modal."
+  },
   "user.settings.advance.formattingDesc": {
     "defaultMessage": "If enabled, posts will be formatted to create links, show emoji, style the text, and add line breaks. By default, this setting is enabled.",
     "description": "Help text for the post formatting setting in Settings > Advanced."
@@ -36302,10 +36330,6 @@
   "user.settings.advance.off": {
     "defaultMessage": "Off",
     "description": "Radio option / collapsed-state value meaning a setting is disabled; used across several Advanced and Display settings."
-  },
-  "user.settings.advance.on": {
-    "defaultMessage": "On",
-    "description": "Radio option / collapsed-state value meaning a setting is enabled; used across several Advanced and Display settings."
   },
   "user.settings.advance.onForAllMessages": {
     "defaultMessage": "On for all messages",
@@ -36375,9 +36399,13 @@
     "defaultMessage": "Allow message drafts to sync with the server",
     "description": "Setting title in Settings > Advanced; toggles syncing message drafts across devices."
   },
-  "user.settings.advance.title": {
-    "defaultMessage": "Advanced Settings",
-    "description": "Title of the Advanced tab in the user Settings modal."
+  "user.settings.advance.troubleshooting.description": {
+    "defaultMessage": "Settings for diagnosing performance",
+    "description": "Subtitle under the \"Troubleshooting\" heading in Settings > Advanced."
+  },
+  "user.settings.advance.troubleshooting.title": {
+    "defaultMessage": "Troubleshooting",
+    "description": "Section heading in Settings > Advanced above the performance debugging row."
   },
   "user.settings.advance.unreadScrollPositionDesc": {
     "defaultMessage": "Choose your scroll position when you view an unread channel. Channels will always be marked as read when viewed.",
@@ -36507,6 +36535,14 @@
     "defaultMessage": "Sidebar Unread Text",
     "description": "Color swatch label in the custom theme editor for unread channel names in the sidebar; compact space."
   },
+  "user.settings.display.appearance.description": {
+    "defaultMessage": "Make the workspace your own",
+    "description": "Subtitle under the \"Appearance\" heading in Settings > Display."
+  },
+  "user.settings.display.appearance.title": {
+    "defaultMessage": "Appearance",
+    "description": "Section heading in Settings > Display above the theme, clock, name, timezone and language rows."
+  },
   "user.settings.display.availabilityStatusOnPostsDescription": {
     "defaultMessage": "When enabled, online availability is displayed on profile images in the message list.",
     "description": "Help text for the setting that shows availability status on avatars in Settings > Display."
@@ -36522,6 +36558,14 @@
   "user.settings.display.channelDisplayTitle": {
     "defaultMessage": "Channel Display",
     "description": "Setting title in Settings > Display controlling the width of the center channel pane."
+  },
+  "user.settings.display.channels.description": {
+    "defaultMessage": "Adjust the channel layout",
+    "description": "Subtitle under the \"Channels\" heading in Settings > Display."
+  },
+  "user.settings.display.channels.title": {
+    "defaultMessage": "Channels",
+    "description": "Section heading in Settings > Display above the channel width and category rows."
   },
   "user.settings.display.clickToReply": {
     "defaultMessage": "Click to open threads",
@@ -36583,6 +36627,10 @@
     "defaultMessage": "Use colors to distinguish users in compact mode",
     "description": "Checkbox label in Settings > Display under the Compact message display option; enables colored usernames to tell users apart."
   },
+  "user.settings.display.description": {
+    "defaultMessage": "Personalize how your workspace looks",
+    "description": "Subtitle under the \"Display\" heading in the Settings modal."
+  },
   "user.settings.display.fixedWidthCentered": {
     "defaultMessage": "Fixed width, centered",
     "description": "Radio option for the Channel Display setting; center pane has a fixed, centered width."
@@ -36607,14 +36655,6 @@
     "defaultMessage": "Share last active time",
     "description": "Setting title in Settings > Display; toggles whether others can see when the user was last online."
   },
-  "user.settings.display.lastActiveOff": {
-    "defaultMessage": "Off",
-    "description": "Radio option disabling sharing of last active time."
-  },
-  "user.settings.display.lastActiveOn": {
-    "defaultMessage": "On",
-    "description": "Radio option enabling sharing of last active time."
-  },
   "user.settings.display.linkPreviewDesc": {
     "defaultMessage": "When available, the first web link in a message will show a preview of the website content below the message.",
     "description": "Help text for the Website Link Previews setting in Settings > Display."
@@ -36622,14 +36662,6 @@
   "user.settings.display.linkPreviewDisplay": {
     "defaultMessage": "Website Link Previews",
     "description": "Setting title in Settings > Display; toggles preview cards for links posted in messages."
-  },
-  "user.settings.display.linkPreviewOff": {
-    "defaultMessage": "Off",
-    "description": "Radio option disabling website link previews."
-  },
-  "user.settings.display.linkPreviewOn": {
-    "defaultMessage": "On",
-    "description": "Radio option enabling website link previews."
   },
   "user.settings.display.messageDisplayClean": {
     "defaultMessage": "Standard",
@@ -36654,6 +36686,14 @@
   "user.settings.display.messageDisplayTitle": {
     "defaultMessage": "Message Display",
     "description": "Setting title in Settings > Display choosing between standard and compact message layouts."
+  },
+  "user.settings.display.messages.description": {
+    "defaultMessage": "Choose how conversations appear",
+    "description": "Subtitle under the \"Messages and threads\" heading in Settings > Display."
+  },
+  "user.settings.display.messages.title": {
+    "defaultMessage": "Messages and threads",
+    "description": "Section heading in Settings > Display above the message, preview, thread and emoji rows."
   },
   "user.settings.display.militaryClock": {
     "defaultMessage": "24-hour clock (example: 16:00)",
@@ -36734,10 +36774,6 @@
   "user.settings.display.timezone": {
     "defaultMessage": "Timezone",
     "description": "Setting row title in Settings > Display for choosing the user's timezone."
-  },
-  "user.settings.display.title": {
-    "defaultMessage": "Display Settings",
-    "description": "Title of the Display tab in the user Settings modal."
   },
   "user.settings.display.wysiwygEditor.markdown": {
     "defaultMessage": "Markdown editing (default)",
@@ -36875,10 +36911,6 @@
     "defaultMessage": "Unable to upload profile image. File is too large.",
     "description": "Error message when an uploaded profile or bot picture exceeds the maximum file size."
   },
-  "user.settings.general.imageUpdated": {
-    "defaultMessage": "Image last updated {date}",
-    "description": "Text under the profile picture in Profile Settings; {date} is the formatted date the picture was last changed."
-  },
   "user.settings.general.incorrectPassword": {
     "defaultMessage": "Your password is incorrect.",
     "description": "Error message in Profile Settings when the entered current password is wrong."
@@ -36926,10 +36958,6 @@
   "user.settings.general.mobile.emptyPosition": {
     "defaultMessage": "Click to add your job title / position",
     "description": "Mobile-width variant of the empty job position placeholder in Profile Settings; tapping the row opens the editor."
-  },
-  "user.settings.general.mobile.uploadImage": {
-    "defaultMessage": "Click to upload an image",
-    "description": "Mobile-width variant of the profile picture placeholder in Profile Settings; tapping opens the image picker."
   },
   "user.settings.general.newEmail": {
     "defaultMessage": "New Email",
@@ -36987,10 +37015,6 @@
     "defaultMessage": "Sending",
     "description": "Loading text shown while the verification email resend request is in progress."
   },
-  "user.settings.general.uploadImage": {
-    "defaultMessage": "Click 'Edit' to upload an image.",
-    "description": "Placeholder text in the profile picture row when no picture is set; 'Edit' refers to the row's Edit button."
-  },
   "user.settings.general.username": {
     "defaultMessage": "Username",
     "description": "Row title in Profile Settings for the account's username (login handle)."
@@ -37043,6 +37067,10 @@
     "defaultMessage": "Adding multi-factor authentication will make your account more secure by requiring a code from your mobile phone each time you sign in.",
     "description": "Help text in Settings > Security > Multi-factor Authentication when MFA is not yet set up, explaining the benefit of enabling it."
   },
+  "user.settings.mfa.inactiveSummary": {
+    "defaultMessage": "Add another layer of security to your account",
+    "description": "Summary under Multi-factor Authentication in the Profile modal when MFA is not enabled; sits next to the \"Set up\" button."
+  },
   "user.settings.mfa.remove": {
     "defaultMessage": "Remove MFA from Account",
     "description": "Button in the Multi-factor Authentication section that disables MFA on the user's account."
@@ -37058,6 +37086,10 @@
   "user.settings.mfa.reset": {
     "defaultMessage": "Reset MFA on Account",
     "description": "Button in the MFA section shown when MFA is enforced; deactivates MFA and immediately requires setting it up again."
+  },
+  "user.settings.mfa.setUp": {
+    "defaultMessage": "Set up",
+    "description": "Button on the Multi-factor Authentication row of the Profile modal when MFA is not enabled; verb; compact."
   },
   "user.settings.mfa.title": {
     "defaultMessage": "Multi-factor Authentication",
@@ -37087,13 +37119,9 @@
     "defaultMessage": "Notifications",
     "description": "Tab label in the user Settings modal for notification preferences; compact space."
   },
-  "user.settings.modal.profile": {
-    "defaultMessage": "Profile Settings",
-    "description": "Tab label and section title for the profile section of the user Settings modal."
-  },
   "user.settings.modal.security": {
     "defaultMessage": "Security",
-    "description": "Tab label in the user Settings modal for security options (password, MFA, sessions); compact space."
+    "description": "Section heading in the Profile modal above the password, MFA, sign-in and token rows."
   },
   "user.settings.modal.sidebar": {
     "defaultMessage": "Sidebar",
@@ -37131,14 +37159,6 @@
     "defaultMessage": "When enabled, @channel, @all, and @here mentions auto-follow the thread. Disabling stops the auto-follow. Notifications may still trigger based on your keyword settings.",
     "description": "Help text for the auto-follow setting in notification settings; @channel, @all, and @here are literal mention keywords, do not translate them."
   },
-  "user.settings.notifications.channelMentionAutoFollow.off": {
-    "defaultMessage": "Off",
-    "description": "Radio option disabling auto-follow of threads on channel-wide mentions."
-  },
-  "user.settings.notifications.channelMentionAutoFollow.on": {
-    "defaultMessage": "On",
-    "description": "Radio option enabling auto-follow of threads on channel-wide mentions."
-  },
   "user.settings.notifications.channelMentionAutoFollow.title": {
     "defaultMessage": "Auto-follow threads on channel-wide mentions",
     "description": "Setting title in notification settings; controls whether @channel/@all/@here mentions make the user follow the thread."
@@ -37166,6 +37186,18 @@
   "user.settings.notifications.commentsRoot": {
     "defaultMessage": "Trigger notifications on messages in threads that I start",
     "description": "Radio option in notification settings > Reply notifications; notifies only for replies in threads the user started."
+  },
+  "user.settings.notifications.delivery.description": {
+    "defaultMessage": "Control where notifications reach you",
+    "description": "Subtitle under the \"Delivery\" heading in Settings > Notifications."
+  },
+  "user.settings.notifications.delivery.title": {
+    "defaultMessage": "Delivery",
+    "description": "Section heading in Settings > Notifications above the desktop, mobile, sound and email rows; noun, how notifications are delivered."
+  },
+  "user.settings.notifications.description": {
+    "defaultMessage": "Choose when and how you are notified",
+    "description": "Subtitle under the \"Notifications\" heading in the Settings modal."
   },
   "user.settings.notifications.desktopAndMobile.allDesktopButMobileMentions": {
     "defaultMessage": "All new messages on desktop; mentions, direct messages, and group messages on mobile",
@@ -37531,6 +37563,14 @@
     "defaultMessage": "<a>Learn more about notifications</a>",
     "description": "Link below the Notifications settings header; the <a> tags wrap the text that becomes an external documentation link."
   },
+  "user.settings.notifications.mentions.description": {
+    "defaultMessage": "Choose what gets your attention",
+    "description": "Subtitle under the \"Mentions and replies\" heading in Settings > Notifications."
+  },
+  "user.settings.notifications.mentions.title": {
+    "defaultMessage": "Mentions and replies",
+    "description": "Section heading in Settings > Notifications above the keyword, auto-follow and reply rows."
+  },
   "user.settings.notifications.sensitiveCustomWords": {
     "defaultMessage": "Other non case-sensitive words, press Tab or use commas to separate keywords:",
     "description": "Checkbox label in the 'Keywords that trigger notifications' section that enables a custom keyword input; the second half instructs how to separate entered keywords."
@@ -37543,17 +37583,33 @@
     "defaultMessage": "Your non case-sensitive username \"{username}\"",
     "description": "Checkbox label in the notification keywords section; {username} is the current user's own username shown in quotes."
   },
-  "user.settings.notifications.title": {
-    "defaultMessage": "Notification settings",
-    "description": "Header of the Notifications tab in the user Settings modal."
+  "user.settings.panel.changePicture": {
+    "defaultMessage": "Change picture",
+    "description": "Button on the identity card at the top of the Profile modal; opens the profile picture editor; compact."
+  },
+  "user.settings.panel.details.description": {
+    "defaultMessage": "Information shown on your profile",
+    "description": "Subtitle under the \"Profile details\" heading in the Profile modal."
+  },
+  "user.settings.panel.details.title": {
+    "defaultMessage": "Profile details",
+    "description": "Section heading in the Profile modal above the name, username, nickname, position and email rows."
+  },
+  "user.settings.panel.managed": {
+    "defaultMessage": "Managed by your organization",
+    "description": "Shown with a lock icon in place of \"Edit\" on a Profile modal row the user cannot change; clicking it opens an explanation."
+  },
+  "user.settings.panel.security.description": {
+    "defaultMessage": "Protect your account and manage access",
+    "description": "Subtitle under the \"Security\" heading in the Profile modal."
+  },
+  "user.settings.panel.unsaved": {
+    "defaultMessage": "Unsaved changes",
+    "description": "Shown next to the Save and Cancel buttons of an open Profile modal editor whose value was changed; compact."
   },
   "user.settings.plugins.title": {
     "defaultMessage": "{pluginName} Settings",
     "description": "Header of a plugin-provided settings tab in the user Settings modal; {pluginName} is the plugin's display name."
-  },
-  "user.settings.profile.icon": {
-    "defaultMessage": "Profile Settings Icon",
-    "description": "Screen reader label for the icon next to the Profile tab in the Settings modal."
   },
   "user.settings.security.active": {
     "defaultMessage": "Active",
@@ -37594,14 +37650,6 @@
   "user.settings.security.google": {
     "defaultMessage": "Google",
     "description": "Collapsed summary of the Sign-in Method section; Google is a product name, do not translate."
-  },
-  "user.settings.security.icon": {
-    "defaultMessage": "Security Settings Icon",
-    "description": "Screen reader label for the icon next to the Security tab in the Settings modal."
-  },
-  "user.settings.security.inactive": {
-    "defaultMessage": "Inactive",
-    "description": "Collapsed status text of the MFA section indicating multi-factor authentication is not enabled on the account."
   },
   "user.settings.security.lastUpdated": {
     "defaultMessage": "Last updated {date} at {time}",
@@ -37651,6 +37699,10 @@
     "defaultMessage": "Magic Link is the only sign-in method available for this account.",
     "description": "Info text in Settings > Security when the account can only sign in via emailed magic links; 'Magic Link' is the sign-in method name."
   },
+  "user.settings.security.manage": {
+    "defaultMessage": "Manage",
+    "description": "Button on the sign-in method, OAuth 2.0 applications, access tokens and enabled MFA rows of the Profile modal; verb; compact."
+  },
   "user.settings.security.method": {
     "defaultMessage": "Sign-in Method",
     "description": "Title of the 'Sign-in Method' section in Security settings."
@@ -37667,9 +37719,9 @@
     "defaultMessage": "OAuth 2.0 Applications",
     "description": "Title of the section in Security settings listing OAuth 2.0 applications the user has authorized."
   },
-  "user.settings.security.oauthAppsDescription": {
-    "defaultMessage": "Click 'Edit' to manage your OAuth 2.0 Applications",
-    "description": "Collapsed-row description for the OAuth 2.0 Applications section in Settings > Security; 'Edit' refers to the adjacent Edit button label."
+  "user.settings.security.oauthApps.summary": {
+    "defaultMessage": "Manage applications authorized to access your account",
+    "description": "Summary under OAuth 2.0 Applications in the Profile modal; sits next to the \"Manage\" button."
   },
   "user.settings.security.oauthAppsHelp": {
     "defaultMessage": "Applications act on your behalf to access your data based on the permissions you grant them.",
@@ -37690,6 +37742,10 @@
   "user.settings.security.password": {
     "defaultMessage": "Password",
     "description": "Noun; used as the Password section title both in the user's Security settings and on the Password admin page."
+  },
+  "user.settings.security.password.change": {
+    "defaultMessage": "Change password",
+    "description": "Button on the Password row of the Profile modal; opens the password form; compact."
   },
   "user.settings.security.passwordError": {
     "defaultMessage": "Your password must be {min}-{max} characters long.",
@@ -37827,10 +37883,6 @@
     "defaultMessage": "Switch to Using SAML SSO",
     "description": "Button/link in the Sign-in Method section to change the account's authentication to SAML single sign-on."
   },
-  "user.settings.security.title": {
-    "defaultMessage": "Security Settings",
-    "description": "Header of the Security tab in the user Settings modal."
-  },
   "user.settings.security.viewHistory": {
     "defaultMessage": "View Access History",
     "description": "Link in Security settings that opens the access history modal listing login and security events for the account."
@@ -37838,6 +37890,10 @@
   "user.settings.security.viewHistory.icon": {
     "defaultMessage": "Access History Icon",
     "description": "Accessible title for the clock icon next to the 'View Access History' link in Settings > Security; not visible text."
+  },
+  "user.settings.sidebar.description": {
+    "defaultMessage": "Organize your channels and direct messages",
+    "description": "Subtitle under the \"Sidebar\" heading in the Settings modal."
   },
   "user.settings.sidebar.icon": {
     "defaultMessage": "Sidebar Settings Icon",
@@ -37850,14 +37906,6 @@
   "user.settings.sidebar.limitVisibleGMsDMsTitle": {
     "defaultMessage": "Number of direct messages to show",
     "description": "Title of the sidebar setting controlling how many direct message conversations appear in the channel sidebar."
-  },
-  "user.settings.sidebar.off": {
-    "defaultMessage": "Off",
-    "description": "Radio option meaning a sidebar-related setting (e.g. unreads category) is disabled."
-  },
-  "user.settings.sidebar.on": {
-    "defaultMessage": "On",
-    "description": "Radio option meaning a sidebar-related setting (e.g. unreads category) is enabled."
   },
   "user.settings.sidebar.recent": {
     "defaultMessage": "Recent activity",
@@ -37883,10 +37931,6 @@
     "defaultMessage": "Alphabetically",
     "description": "Sort-order option in sidebar category menus: order channels alphabetically."
   },
-  "user.settings.sidebar.title": {
-    "defaultMessage": "Sidebar Settings",
-    "description": "Header of the Sidebar tab in the user Settings modal."
-  },
   "user.settings.timezones.automatic": {
     "defaultMessage": "Automatic",
     "description": "Checkbox/option label in the timezone setting; the timezone is detected automatically from the device."
@@ -37902,10 +37946,6 @@
   "user.settings.tokens.cancel": {
     "defaultMessage": "Cancel",
     "description": "Cancel button (abort action) in the create-access-token form, in bot management and the user's Security settings."
-  },
-  "user.settings.tokens.clickToEdit": {
-    "defaultMessage": "Click 'Edit' to manage your personal access tokens",
-    "description": "Collapsed description of the Personal Access Tokens section; 'Edit' refers to the adjacent Edit button that expands the section."
   },
   "user.settings.tokens.confirmCopyButton": {
     "defaultMessage": "Yes, I have copied the token",
@@ -38090,6 +38130,10 @@
   "user.settings.tokens.status.inactive": {
     "defaultMessage": "Disabled",
     "description": "Status badge on a personal access token row indicating the token has been disabled; compact space."
+  },
+  "user.settings.tokens.summary": {
+    "defaultMessage": "Manage tokens used to access your account",
+    "description": "Summary under Personal Access Tokens in the Profile modal; sits next to the \"Manage\" button."
   },
   "user.settings.tokens.title": {
     "defaultMessage": "Personal Access Tokens",

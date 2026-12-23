@@ -10,14 +10,11 @@ import LimitVisibleGMsDMs from './limit_visible_gms_dms';
 import ShowDmPanel from './show_dm_panel';
 import ShowUnreadsCategory from './show_unreads_category';
 
-import SettingDesktopHeader from '../headers/setting_desktop_header';
-import SettingMobileHeader from '../headers/setting_mobile_header';
+import {SettingsGroup, TabHeader} from '../settings_panel';
 
 export interface Props {
     updateSection: (section: string) => void;
     activeSection: string;
-    closeModal: () => void;
-    collapseModal: () => void;
     adminMode?: boolean;
     userId: string;
     userPreferences?: PreferencesType;
@@ -30,57 +27,44 @@ export default function UserSettingsSidebar(props: Props): JSX.Element {
             aria-labelledby='sidebarButton'
             role='tabpanel'
         >
-            <SettingMobileHeader
-                closeModal={props.closeModal}
-                collapseModal={props.collapseModal}
-                text={
-                    <FormattedMessage
-                        id='user.settings.sidebar.title'
-                        defaultMessage='Sidebar Settings'
-                    />
-                }
-            />
             <div
                 id='sidebarTitle'
                 className='user-settings'
             >
-                <SettingDesktopHeader
-                    text={
+                <TabHeader
+                    title={
                         <FormattedMessage
-                            id='user.settings.sidebar.title'
-                            defaultMessage='Sidebar Settings'
+                            id='user.settings.modal.sidebar'
+                            defaultMessage='Sidebar'
+                        />
+                    }
+                    description={
+                        <FormattedMessage
+                            id='user.settings.sidebar.description'
+                            defaultMessage='Organize your channels and direct messages'
                         />
                     }
                 />
-
-                <div className='divider-dark first'/>
-                <ShowUnreadsCategory
-                    active={props.activeSection === 'showUnreadsCategory'}
-                    updateSection={props.updateSection}
-                    areAllSectionsInactive={props.activeSection === ''}
-                    adminMode={props.adminMode}
-                    userId={props.userId}
-                    userPreferences={props.userPreferences}
-                />
-                <div className='divider-dark'/>
-                <LimitVisibleGMsDMs
-                    active={props.activeSection === 'limitVisibleGMsDMs'}
-                    updateSection={props.updateSection}
-                    areAllSectionsInactive={props.activeSection === ''}
-                    adminMode={props.adminMode}
-                    userId={props.userId}
-                    userPreferences={props.userPreferences}
-                />
-                <div className='divider-dark'/>
-                <ShowDmPanel
-                    active={props.activeSection === 'showDmPanel'}
-                    updateSection={props.updateSection}
-                    areAllSectionsInactive={props.activeSection === ''}
-                    adminMode={props.adminMode}
-                    userId={props.userId}
-                    userPreferences={props.userPreferences}
-                />
-                <div className='divider-dark'/>
+                <SettingsGroup id='sidebarChannels'>
+                    <ShowUnreadsCategory
+                        adminMode={props.adminMode}
+                        userId={props.userId}
+                        userPreferences={props.userPreferences}
+                    />
+                    <LimitVisibleGMsDMs
+                        active={props.activeSection === 'limitVisibleGMsDMs'}
+                        updateSection={props.updateSection}
+                        areAllSectionsInactive={props.activeSection === ''}
+                        adminMode={props.adminMode}
+                        userId={props.userId}
+                        userPreferences={props.userPreferences}
+                    />
+                    <ShowDmPanel
+                        adminMode={props.adminMode}
+                        userId={props.userId}
+                        userPreferences={props.userPreferences}
+                    />
+                </SettingsGroup>
             </div>
         </div>
     );
